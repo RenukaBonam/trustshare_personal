@@ -10,7 +10,7 @@ function Register(){
     const handleRegister=(e)=>{
         e.preventDefault()
         console.log('Register:', {name, email, password})
-        navigate('./login')
+        navigate('/login', {replace: true})
     }
 
   return (
@@ -25,7 +25,7 @@ function Register(){
 
         <form onSubmit={handleRegister} className='space-y-4'>
             <div>
-                <label className='block-text-sm font-medium text-gray-700 mb-1'>
+                <label className='block text-sm font-medium text-gray-700 mb-1'>
                     Full Name
                 </label>
                 <input 
