@@ -47,16 +47,16 @@ function UploadModal({ isOpen, onClose, onUpload }) {
     <div className='fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4'>
       <div
         className='rounded-2xl w-full max-w-md p-6 shadow-2xl'
-        style={{ backgroundColor: '#faf6f2' }}
+        style={{ backgroundColor: '#ffffff' }}
       >
         <div className='flex items-center justify-between mb-4'>
-          <h2 className='text-xl font-bold' style={{ color: '#683b2b' }}>
+          <h2 className='text-xl font-bold' style={{ color: '#0f172a' }}>
             Upload File
           </h2>
           <button
             onClick={onClose}
             className='text-2xl leading-none transition hover:opacity-70'
-            style={{ color: '#683b2b' }}
+            style={{ color: '#64748b' }}
           >
             ×
           </button>
@@ -67,14 +67,14 @@ function UploadModal({ isOpen, onClose, onUpload }) {
             <label
               className='block rounded-2xl p-8 text-center cursor-pointer transition'
               style={{
-                border: '2px dashed #ded1bd',
-                backgroundColor: '#ffffff',
+                border: '2px dashed #cbd5e1',
+                backgroundColor: '#f8fafc',
               }}
               onMouseEnter={(e) =>
-                (e.currentTarget.style.borderColor = '#d49e8d')
+                (e.currentTarget.style.borderColor = '#2563eb')
               }
               onMouseLeave={(e) =>
-                (e.currentTarget.style.borderColor = '#ded1bd')
+                (e.currentTarget.style.borderColor = '#cbd5e1')
               }
             >
               <input
@@ -83,10 +83,10 @@ function UploadModal({ isOpen, onClose, onUpload }) {
                 className='hidden'
               />
               <div className='text-5xl mb-2'>📁</div>
-              <p className='font-medium' style={{ color: '#683b2b' }}>
+              <p className='font-medium' style={{ color: '#0f172a' }}>
                 {selectedFile ? selectedFile.name : 'Click to select a file'}
               </p>
-              <p className='text-xs mt-1' style={{ color: '#683b2b', opacity: 0.5 }}>
+              <p className='text-xs mt-1' style={{ color: '#94a3b8' }}>
                 Max Size: 10 MB
               </p>
             </label>
@@ -94,10 +94,10 @@ function UploadModal({ isOpen, onClose, onUpload }) {
             <div className='flex gap-3 mt-6'>
               <button
                 onClick={onClose}
-                className='flex-1 py-2 rounded-lg font-medium transition hover:opacity-80'
+                className='flex-1 py-2 rounded-lg font-medium text-sm transition hover:bg-gray-50'
                 style={{
-                  border: '1px solid #ded1bd',
-                  color: '#683b2b',
+                  border: '1px solid #e2e8f0',
+                  color: '#0f172a',
                   backgroundColor: 'transparent',
                 }}
               >
@@ -106,8 +106,8 @@ function UploadModal({ isOpen, onClose, onUpload }) {
               <button
                 onClick={handleUpload}
                 disabled={!selectedFile}
-                className='flex-1 py-2 rounded-lg font-medium transition hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed'
-                style={{ backgroundColor: '#683b2b', color: '#faf6f2' }}
+                className='flex-1 py-2 rounded-lg font-medium text-sm transition hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed'
+                style={{ backgroundColor: '#2563eb', color: '#ffffff' }}
               >
                 Upload
               </button>
@@ -117,22 +117,22 @@ function UploadModal({ isOpen, onClose, onUpload }) {
           <div className='py-6'>
             <p
               className='text-center font-medium mb-3'
-              style={{ color: '#683b2b' }}
+              style={{ color: '#0f172a' }}
             >
               Uploading {selectedFile?.name}
             </p>
             <div
               className='w-full rounded-full h-3 overflow-hidden'
-              style={{ backgroundColor: '#ded1bd' }}
+              style={{ backgroundColor: '#e2e8f0' }}
             >
               <div
                 className='h-full transition-all duration-100'
-                style={{ width: `${progress}%`, backgroundColor: '#d49e8d' }}
+                style={{ width: `${progress}%`, backgroundColor: '#2563eb' }}
               ></div>
             </div>
             <p
               className='text-center text-sm mt-3'
-              style={{ color: '#683b2b', opacity: 0.7 }}
+              style={{ color: '#64748b' }}
             >
               {progress}%
             </p>
