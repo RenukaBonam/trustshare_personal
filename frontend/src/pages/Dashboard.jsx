@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import UploadModal from '../components/UploadModal';
+import {authAPI} from '../api/auth';
 
 function Dashboard() {
   const navigate = useNavigate();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [user, setUser] = useState(authAPI.getStoredUser());
+  const [checkingAuth, setCheckingAuth] = useState(true);
   const [files, setFiles] = useState([
     { id: 1, name: 'project-report.pdf', size: '2.4MB', date: '2026-10-11' },
     { id: 2, name: 'presentation.pptx', size: '5.1MB', date: '2026-10-10' },
@@ -13,8 +16,30 @@ function Dashboard() {
   ]);
   const [search, setSearch] = useState('');
 
+  useEffect(() => {
+    const verifyAuth = async () => {
+      if (!authAPI.isLoggedIn()) {
+        navigate('/login', { replace: true });
+        return;
+      }
+
+      try {
+        const userData = await authAPI.getMe();
+        setUser(userData);
+      } catch (err) {
+        authAPI.logout();
+        navigate('/login', { replace: true });
+      } finally {
+        setCheckingAuth(false);
+      }
+    };
+
+    verifyAuth();
+  }, [navigate]);
+
   const handleLogout = () => {
-    navigate('/login');
+    authAPI.logout();
+    navigate('/login', {replace: true});
   };
 
   const handleUpload = (newFile) => {
@@ -45,16 +70,35 @@ function Dashboard() {
     f.name.toLowerCase().includes(search.toLowerCase())
   );
 
+  if (checkingAuth) {
   return (
-    <div className='min-h-screen flex' style={{ backgroundColor: '#f8fafc' }}>
-      {/* Sidebar */}
+    <div
+      className='min-h-screen flex items-center justify-center'
+      style={{ backgroundColor: '#f8fafc' }}
+    >
+      <div className='text-center'>
+        <div
+          className='w-12 h-12 rounded-lg flex items-center justify-center font-bold text-2xl mx-auto mb-4 animate-pulse'
+          style={{ backgroundColor: '#2563eb', color: '#ffffff' }}
+        >
+          T
+        </div>
+        <p className='text-sm' style={{ color: '#64748b' }}>
+          Loading...
+        </p>
+      </div>
+    </div>
+  );
+}
+
+return (
+  <div className='min-h-screen flex' style={{ backgroundColor: '#f8fafc' }}>
       <aside
         className={`${
           sidebarOpen ? 'w-64' : 'w-20'
         } flex flex-col transition-all duration-300`}
         style={{ backgroundColor: '#0f172a' }}
       >
-        {/* Header with toggle */}
         <div
           className='p-4 flex items-center justify-between'
           style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.15)' }}
@@ -218,7 +262,6 @@ function Dashboard() {
         </div>
       </aside>
 
-      {/* Main content */}
       <main className='flex-1 flex flex-col'>
         <header
           className='px-6 py-4 flex items-center justify-between'
@@ -243,13 +286,13 @@ function Dashboard() {
           />
           <div className='flex items-center gap-3'>
             <span className='text-sm' style={{ color: '#64748b' }}>
-              Welcome, Renuka
+              Welcome, {user?.name?.split(' ')[0] || 'User'}
             </span>
             <div
               className='w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm'
               style={{ backgroundColor: '#2563eb', color: '#ffffff' }}
             >
-              R
+              {user?.name?.[0]?.toUpperCase() || 'U'}
             </div>
           </div>
         </header>

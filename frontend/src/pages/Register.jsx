@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import loginIllustration from '../assets/login-illustration.png';
+import { authAPI } from '../api/auth';
 
 function Register() {
   const [name, setName] = useState('');
@@ -11,11 +12,11 @@ function Register() {
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
 
-  const handleRegister = (e) => {
+  const handleRegister = async (e) => {
     e.preventDefault();
     setError('');
-
     if (password !== confirmPassword) {
       setError('Passwords do not match');
       return;
@@ -29,8 +30,22 @@ function Register() {
       return;
     }
 
-    console.log('Register:', { name, email, password });
-    navigate('/login', { replace: true });
+    setLoading(true);
+    try {
+      await authAPI.register(name, email, password);
+      navigate('/login', { replace: true });
+    } catch (err) {
+      const detail = err.response?.data?.detail;
+      if (typeof detail === 'string') {
+        setError(detail);
+      } else if (Array.isArray(detail)) {
+        setError(detail[0]?.msg || 'Registration failed');
+      } else {
+        setError('Registration failed. Please try again.');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -42,7 +57,6 @@ function Register() {
         className='w-full max-w-6xl h-[90vh] flex rounded-3xl overflow-hidden shadow-2xl'
         style={{ backgroundColor: '#ffffff' }}
       >
-        {/* Left Panel */}
         <div
           className='hidden lg:flex lg:w-1/2 flex-col p-10 relative overflow-hidden'
           style={{ backgroundColor: '#0f172a' }}
@@ -70,7 +84,6 @@ function Register() {
             }}
           ></div>
 
-          {/* Logo */}
           <div className='relative z-10'>
             <Link to='/' className='inline-flex items-center gap-3'>
               <div
@@ -83,7 +96,6 @@ function Register() {
             </Link>
           </div>
 
-          {/* Heading + Illustration */}
           <div className='relative z-10 flex flex-col flex-1 min-h-0 pt-6'>
             <h1 className='text-3xl xl:text-4xl font-bold text-white leading-tight mb-3'>
               Join the{' '}
@@ -103,7 +115,6 @@ function Register() {
             </div>
           </div>
 
-          {/* Feature bullets */}
           <div className='relative z-10 grid grid-cols-3 gap-3 pt-4'>
             <div>
               <div
@@ -186,7 +197,6 @@ function Register() {
           </div>
         </div>
 
-        {/* Right Panel - Form */}
         <div className='w-full lg:w-1/2 flex items-center justify-center p-8 overflow-y-auto'>
           <div className='w-full max-w-md'>
             <div className='lg:hidden text-center mb-6'>
@@ -233,7 +243,6 @@ function Register() {
             )}
 
             <form onSubmit={handleRegister} className='space-y-3.5'>
-              {/* Full Name */}
               <div>
                 <label
                   className='block text-sm font-semibold mb-1.5'
@@ -275,7 +284,6 @@ function Register() {
                 </div>
               </div>
 
-              {/* Email */}
               <div>
                 <label
                   className='block text-sm font-semibold mb-1.5'
@@ -317,7 +325,6 @@ function Register() {
                 </div>
               </div>
 
-              {/* Password */}
               <div>
                 <label
                   className='block text-sm font-semibold mb-1.5'
@@ -399,7 +406,6 @@ function Register() {
                 </div>
               </div>
 
-              {/* Confirm Password */}
               <div>
                 <label
                   className='block text-sm font-semibold mb-1.5'
@@ -441,7 +447,6 @@ function Register() {
                 </div>
               </div>
 
-              {/* Terms */}
               <label className='flex items-start gap-2 cursor-pointer pt-1'>
                 <input
                   type='checkbox'
@@ -468,26 +473,28 @@ function Register() {
                 </span>
               </label>
 
-              {/* Submit */}
               <button
                 type='submit'
-                className='w-full py-2.5 rounded-lg font-semibold transition hover:opacity-90 flex items-center justify-center gap-2 text-sm'
+                disabled={loading}
+                className='w-full py-2.5 rounded-lg font-semibold transition hover:opacity-90 flex items-center justify-center gap-2 text-sm disabled:opacity-60 disabled:cursor-not-allowed'
                 style={{ backgroundColor: '#2563eb', color: '#ffffff' }}
-              >
-                Create Account
-                <svg
-                  className='w-4 h-4'
-                  fill='none'
-                  stroke='currentColor'
-                  strokeWidth='2'
-                  viewBox='0 0 24 24'
                 >
-                  <path
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    d='M14 5l7 7m0 0l-7 7m7-7H3'
-                  />
-                </svg>
+                {loading ? 'Creating Account...' : 'Create Account'}
+                {!loading && (
+                  <svg
+                    className='w-4 h-4'
+                    fill='none'
+                    stroke='currentColor'
+                    strokeWidth='2'
+                    viewBox='0 0 24 24'
+                  >
+                    <path
+                      strokeLinecap='round'
+                      strokeLinejoin='round'
+                      d='M14 5l7 7m0 0l-7 7m7-7H3'
+                    />
+                  </svg>
+                )}
               </button>
             </form>
 
