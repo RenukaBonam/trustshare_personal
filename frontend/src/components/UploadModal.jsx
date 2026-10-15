@@ -11,37 +11,36 @@ function UploadModal({ isOpen, onClose, onUpload }) {
     setSelectedFile(e.target.files[0]);
   };
 
-  const handleUpload = () => {
-    if (!selectedFile) return;
+ const handleUpload = async () => {
+  if (!selectedFile) return;
 
-    setUploading(true);
+  setUploading(true);
+  setProgress(10);
+
+  let current = 10;
+  const progressInterval = setInterval(() => {
+    current += 15;
+    if (current < 90) setProgress(current);
+  }, 100);
+
+  try {
+    await onUpload(selectedFile);
+    clearInterval(progressInterval);
+    setProgress(100);
+
+    setTimeout(() => {
+      setUploading(false);
+      setSelectedFile(null);
+      setProgress(0);
+      onClose();
+    }, 500);
+  } catch (err) {
+    clearInterval(progressInterval);
+    setUploading(false);
     setProgress(0);
-
-    let current = 0;
-    const interval = setInterval(() => {
-      current += 10;
-
-      if (current >= 100) {
-        clearInterval(interval);
-        setProgress(100);
-
-        setTimeout(() => {
-          onUpload({
-            id: Date.now(),
-            name: selectedFile.name,
-            size: (selectedFile.size / 1024 / 1024).toFixed(2) + ' MB',
-            date: new Date().toISOString().split('T')[0],
-          });
-          setUploading(false);
-          setSelectedFile(null);
-          setProgress(0);
-          onClose();
-        }, 500);
-      } else {
-        setProgress(current);
-      }
-    }, 150);
-  };
+    alert('Upload failed: ' + (err.response?.data?.detail || err.message));
+  }
+};
 
   return (
     <div className='fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4'>
