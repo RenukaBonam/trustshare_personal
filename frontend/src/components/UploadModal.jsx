@@ -11,36 +11,36 @@ function UploadModal({ isOpen, onClose, onUpload }) {
     setSelectedFile(e.target.files[0]);
   };
 
- const handleUpload = async () => {
-  if (!selectedFile) return;
+  const handleUpload = async () => {
+    if (!selectedFile) return;
 
-  setUploading(true);
-  setProgress(10);
+    setUploading(true);
+    setProgress(10);
 
-  let current = 10;
-  const progressInterval = setInterval(() => {
-    current += 15;
-    if (current < 90) setProgress(current);
-  }, 100);
+    let current = 10;
+    const progressInterval = setInterval(() => {
+      current += 15;
+      if (current < 90) setProgress(current);
+    }, 100);
 
-  try {
-    await onUpload(selectedFile);
-    clearInterval(progressInterval);
-    setProgress(100);
+    try {
+      await onUpload(selectedFile);
+      clearInterval(progressInterval);
+      setProgress(100);
 
-    setTimeout(() => {
+      setTimeout(() => {
+        setUploading(false);
+        setSelectedFile(null);
+        setProgress(0);
+        onClose();
+      }, 500);
+    } catch (err) {
+      clearInterval(progressInterval);
       setUploading(false);
-      setSelectedFile(null);
       setProgress(0);
-      onClose();
-    }, 500);
-  } catch (err) {
-    clearInterval(progressInterval);
-    setUploading(false);
-    setProgress(0);
-    alert('Upload failed: ' + (err.response?.data?.detail || err.message));
-  }
-};
+      alert('Upload failed: ' + (err.response?.data?.detail || err.message));
+    }
+  };
 
   return (
     <div className='fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4'>
@@ -67,20 +67,12 @@ function UploadModal({ isOpen, onClose, onUpload }) {
               className='block rounded-2xl p-8 text-center cursor-pointer transition'
               style={{
                 border: '2px dashed #cbd5e1',
-                backgroundColor: '#f8fafc',
+                backgroundColor: '#f5f3ee',
               }}
-              onMouseEnter={(e) =>
-                (e.currentTarget.style.borderColor = '#2563eb')
-              }
-              onMouseLeave={(e) =>
-                (e.currentTarget.style.borderColor = '#cbd5e1')
-              }
+              onMouseEnter={(e) => (e.currentTarget.style.borderColor = '#7f9d5c')}
+              onMouseLeave={(e) => (e.currentTarget.style.borderColor = '#cbd5e1')}
             >
-              <input
-                type='file'
-                onChange={handleFileChange}
-                className='hidden'
-              />
+              <input type='file' onChange={handleFileChange} className='hidden' />
               <div className='text-5xl mb-2'>📁</div>
               <p className='font-medium' style={{ color: '#0f172a' }}>
                 {selectedFile ? selectedFile.name : 'Click to select a file'}
@@ -95,7 +87,7 @@ function UploadModal({ isOpen, onClose, onUpload }) {
                 onClick={onClose}
                 className='flex-1 py-2 rounded-lg font-medium text-sm transition hover:bg-gray-50'
                 style={{
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid #e8e4dc',
                   color: '#0f172a',
                   backgroundColor: 'transparent',
                 }}
@@ -106,7 +98,7 @@ function UploadModal({ isOpen, onClose, onUpload }) {
                 onClick={handleUpload}
                 disabled={!selectedFile}
                 className='flex-1 py-2 rounded-lg font-medium text-sm transition hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed'
-                style={{ backgroundColor: '#2563eb', color: '#ffffff' }}
+                style={{ backgroundColor: '#7f9d5c', color: '#ffffff' }}
               >
                 Upload
               </button>
@@ -114,25 +106,19 @@ function UploadModal({ isOpen, onClose, onUpload }) {
           </>
         ) : (
           <div className='py-6'>
-            <p
-              className='text-center font-medium mb-3'
-              style={{ color: '#0f172a' }}
-            >
+            <p className='text-center font-medium mb-3' style={{ color: '#0f172a' }}>
               Uploading {selectedFile?.name}
             </p>
             <div
               className='w-full rounded-full h-3 overflow-hidden'
-              style={{ backgroundColor: '#e2e8f0' }}
+              style={{ backgroundColor: '#e8e4dc' }}
             >
               <div
                 className='h-full transition-all duration-100'
-                style={{ width: `${progress}%`, backgroundColor: '#2563eb' }}
+                style={{ width: `${progress}%`, backgroundColor: '#7f9d5c' }}
               ></div>
             </div>
-            <p
-              className='text-center text-sm mt-3'
-              style={{ color: '#64748b' }}
-            >
+            <p className='text-center text-sm mt-3' style={{ color: '#64748b' }}>
               {progress}%
             </p>
           </div>

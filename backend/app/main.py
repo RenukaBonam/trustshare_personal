@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import Base, engine
-from .routes import auth_routes, file_routes
+from .routes import auth_routes, file_routes, admin_routes
 
 Base.metadata.create_all(bind=engine)
 
@@ -22,6 +22,7 @@ app.add_middleware(
 
 app.include_router(auth_routes.router)
 app.include_router(file_routes.router)
+app.include_router(admin_routes.router)
 
 
 @app.get("/")

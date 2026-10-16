@@ -16,6 +16,11 @@ export const authAPI = {
     return res.data;
   },
 
+  verifyPassword: async (password) => {
+    const res = await api.post('/auth/verify-password', { password });
+    return res.data;
+  },
+
   logout: () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
