@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
+from fastapi.responses import FileResponse as FastAPIFileResponse
 from sqlalchemy.orm import Session
 import os
 import uuid
@@ -73,7 +74,6 @@ def delete_file(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    """Delete a file owned by the current user."""
     file = db.query(models.File).filter(models.File.id == file_id).first()
 
     if not file:
@@ -87,3 +87,27 @@ def delete_file(
 
     db.delete(file)
     db.commit()
+
+@router.get("/{file_id}/download")
+def download_file(
+    file_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    file = db.query(models.File).filter(models.File.id == file_id).first()
+
+    if not file:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    if file.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    file.download_count = (file.download_count or 0) + 1
+    db.commit()
+    db.refresh(file)
+
+    return {
+        "id": file.id,
+        "original_name": file.original_name,
+        "message": "Download tracked successfully",
+    }

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import UploadModal from '../components/UploadModal';
-import { FileTypesChart, UploadActivityChart } from '../components/DashboardCharts';
+import { FileTypesChart, UploadActivityChart, DownloadActivityChart } from '../components/DashboardCharts';
 import { authAPI } from '../api/auth';
 import { filesAPI } from '../api/files';
 
@@ -84,23 +84,31 @@ function Dashboard() {
     }
   };
 
-  const handleDownload = (file) => {
-    const blob = new Blob(
-      [
-        `Download from TrustShare\n\nFilename: ${file.original_name}\nUploaded: ${file.uploaded_at}\n\nFull file download will be available with the encryption milestone.`,
-      ],
-      { type: 'text/plain' }
-    );
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = file.original_name + '.info.txt';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
+  const handleDownload = async (file) => {
+    try {
+      await filesAPI.download(file.id);
 
+      const data = await filesAPI.list();
+      setFiles(data);
+
+      const blob = new Blob(
+        [
+          `Download from TrustShare\n\nFilename: ${file.original_name}\nUploaded: ${file.uploaded_at}\n\nFull file download will be available with the encryption milestone.`,
+        ],
+        { type: 'text/plain' }
+        );
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = file.original_name + '.info.txt';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        console.error('Download failed:', err);
+      }
+  };
   const formatSize = (bytes) => {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -265,7 +273,7 @@ function Dashboard() {
         </header>
 
         <div className='p-6 flex-1'>
-          <div className='grid grid-cols-3 gap-4 mb-6'>
+          <div className='grid grid-cols-4 gap-4 mb-6'>
             <div className='rounded-xl p-5' style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0' }}>
               <div className='flex items-center gap-3 mb-2'>
                 <div className='w-9 h-9 rounded-lg flex items-center justify-center' style={{ backgroundColor: '#dbeafe' }}>
@@ -316,11 +324,25 @@ function Dashboard() {
               </div>
               <p className='text-2xl font-bold' style={{ color: '#0f172a' }}>0</p>
             </div>
+            <div className='rounded-xl p-5' style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0' }}>
+                <div className='flex items-center gap-3 mb-2'>
+                  <div className='w-9 h-9 rounded-lg flex items-center justify-center' style={{ backgroundColor: '#fef3c7' }}>
+                    <svg className='w-4 h-4' fill='none' stroke='#f59e0b' strokeWidth='2' viewBox='0 0 24 24'>
+                      <path strokeLinecap='round' strokeLinejoin='round' d='M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3' />
+                    </svg>
+                  </div>
+                  <p className='text-sm' style={{ color: '#64748b' }}>Total Downloads</p>
+                </div>
+                <p className='text-2xl font-bold' style={{ color: '#0f172a' }}>
+                  {files.reduce((sum, f) => sum + (f.download_count || 0), 0)}
+                </p>
+              </div>
           </div>
 
-          <div className='grid grid-cols-1 md:grid-cols-2 gap-4 mb-6'>
+          <div className='grid grid-cols-1 md:grid-cols-3 gap-4 mb-6'>
             <FileTypesChart files={files} />
             <UploadActivityChart files={files} />
+            <DownloadActivityChart files={files} />
           </div>
 
           <div className='rounded-xl' style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0' }}>

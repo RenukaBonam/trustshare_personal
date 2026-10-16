@@ -34,13 +34,13 @@ class Token(BaseModel):
 
 
 class FileResponse(BaseModel):
-    """Schema for file metadata sent to frontend."""
     id: int
     original_name: str
     file_size: int
     file_type: str
     uploaded_at: datetime
     owner_id: int
+    download_count: int
 
     class Config:
         from_attributes = True

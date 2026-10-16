@@ -20,4 +20,9 @@ export const filesAPI = {
     const res = await api.delete(`/files/${fileId}`);
     return res.data;
   },
+
+  download: async (fileId) => {
+    const res = await api.get(`/files/${fileId}/download`);
+    return res.data;
+  },
 };
