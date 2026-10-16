@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import UploadModal from '../components/UploadModal';
+import { FileTypesChart, UploadActivityChart } from '../components/DashboardCharts';
 import { authAPI } from '../api/auth';
 import { filesAPI } from '../api/files';
 
@@ -13,6 +14,8 @@ function Dashboard() {
   const [files, setFiles] = useState([]);
   const [loadingFiles, setLoadingFiles] = useState(true);
   const [search, setSearch] = useState('');
+
+  const STORAGE_QUOTA_MB = 100;
 
   useEffect(() => {
     const verifyAuth = async () => {
@@ -83,7 +86,9 @@ function Dashboard() {
 
   const handleDownload = (file) => {
     const blob = new Blob(
-      [`Download from TrustShare\n\nFilename: ${file.original_name}\nUploaded: ${file.uploaded_at}\n\nFull file download will be available with the encryption milestone.`],
+      [
+        `Download from TrustShare\n\nFilename: ${file.original_name}\nUploaded: ${file.uploaded_at}\n\nFull file download will be available with the encryption milestone.`,
+      ],
       { type: 'text/plain' }
     );
     const url = URL.createObjectURL(blob);
@@ -133,12 +138,15 @@ function Dashboard() {
     );
   }
 
+  const usedMB = totalStorage / (1024 * 1024);
+  const storagePercent = Math.min((usedMB / STORAGE_QUOTA_MB) * 100, 100);
+  const storageColor =
+    storagePercent > 90 ? '#ef4444' : storagePercent > 70 ? '#f59e0b' : '#16a34a';
+
   return (
     <div className='min-h-screen flex' style={{ backgroundColor: '#f8fafc' }}>
       <aside
-        className={`${
-          sidebarOpen ? 'w-64' : 'w-20'
-        } flex flex-col transition-all duration-300`}
+        className={`${sidebarOpen ? 'w-64' : 'w-20'} flex flex-col transition-all duration-300`}
         style={{ backgroundColor: '#0f172a' }}
       >
         <div
@@ -280,7 +288,21 @@ function Dashboard() {
                 </div>
                 <p className='text-sm' style={{ color: '#64748b' }}>Storage Used</p>
               </div>
-              <p className='text-2xl font-bold' style={{ color: '#0f172a' }}>{formatSize(totalStorage)}</p>
+              <p className='text-2xl font-bold mb-1' style={{ color: '#0f172a' }}>
+                {formatSize(totalStorage)}{' '}
+                <span className='text-sm font-normal' style={{ color: '#94a3b8' }}>
+                  of {STORAGE_QUOTA_MB} MB
+                </span>
+              </p>
+              <div className='w-full rounded-full h-2 overflow-hidden mb-1' style={{ backgroundColor: '#e2e8f0' }}>
+                <div
+                  className='h-full transition-all duration-500'
+                  style={{ width: `${storagePercent}%`, backgroundColor: storageColor }}
+                ></div>
+              </div>
+              <p className='text-xs' style={{ color: '#94a3b8' }}>
+                {storagePercent.toFixed(1)}% used · {(STORAGE_QUOTA_MB - usedMB).toFixed(1)} MB left
+              </p>
             </div>
 
             <div className='rounded-xl p-5' style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0' }}>
@@ -294,6 +316,11 @@ function Dashboard() {
               </div>
               <p className='text-2xl font-bold' style={{ color: '#0f172a' }}>0</p>
             </div>
+          </div>
+
+          <div className='grid grid-cols-1 md:grid-cols-2 gap-4 mb-6'>
+            <FileTypesChart files={files} />
+            <UploadActivityChart files={files} />
           </div>
 
           <div className='rounded-xl' style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0' }}>
@@ -367,7 +394,9 @@ function Dashboard() {
 
             {!loadingFiles && filteredFiles.length === 0 && (
               <p className='text-center py-8 text-sm' style={{ color: '#94a3b8' }}>
-                {files.length === 0 ? 'No files uploaded yet. Upload your first file!' : 'No files match your search.'}
+                {files.length === 0
+                  ? 'No files uploaded yet. Upload your first file!'
+                  : 'No files match your search.'}
               </p>
             )}
           </div>
