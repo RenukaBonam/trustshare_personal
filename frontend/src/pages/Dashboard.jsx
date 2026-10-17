@@ -172,8 +172,11 @@ function Dashboard() {
         style={{ backgroundColor: C.bg }}
       >
         <div className='text-center'>
-          <div className='mx-auto mb-4 animate-pulse' style={{ width: 'fit-content' }}>
-            <TrustBadge size={48} bg={C.primary} ring={C.accent} ringWidth={3} />
+          <div
+            className='w-12 h-12 rounded-lg flex items-center justify-center font-bold text-2xl mx-auto mb-4 animate-pulse'
+            style={{ backgroundColor: C.primary, color: '#ffffff' }}
+          >
+            T
           </div>
           <p className='text-sm' style={{ color: C.muted }}>
             Loading...
@@ -189,7 +192,7 @@ function Dashboard() {
     storagePercent > 90 ? '#ef4444' : storagePercent > 70 ? C.accent : C.primary;
 
   return (
-    <div className='min-h-screen flex' style={{ backgroundColor: C.bg }}>
+    <div className='h-screen overflow-hidden flex' style={{ backgroundColor: C.bg }}>
       {/* ============ STICKY SIDEBAR ============ */}
       <aside
         className={`${
@@ -307,7 +310,6 @@ function Dashboard() {
             </div>
           )}
 
-          {/* Logout — mustard */}
           <button
             onClick={handleLogout}
             className='w-full text-left px-3 py-2.5 rounded-lg flex items-center gap-3 text-sm font-medium transition hover:opacity-90'
@@ -323,13 +325,13 @@ function Dashboard() {
 
       {/* ============ MAIN CONTENT ============ */}
       <main
-        className={`flex-1 flex flex-col transition-all duration-300 ${
+        className={`flex-1 flex flex-col h-screen overflow-hidden transition-all duration-300 ${
           sidebarOpen ? 'ml-64' : 'ml-20'
         }`}
       >
         {/* TOP NAVBAR */}
         <header
-          className='px-6 py-3 flex items-center justify-between sticky top-0 z-20'
+          className='px-6 py-3 flex items-center justify-between shrink-0'
           style={{ backgroundColor: C.card, borderBottom: `1px solid ${C.border}` }}
         >
           <div className='flex-1 max-w-2xl'>
@@ -430,10 +432,10 @@ function Dashboard() {
           </div>
         </header>
 
-        {/* Dashboard body */}
-        <div className='p-6 flex-1'>
-          {/* Stats Row - 4 cards */}
-          <div className='grid grid-cols-4 gap-4 mb-6'>
+        {/* Dashboard body - LOCKED HEIGHT, INNER SCROLL */}
+        <div className='p-6 flex-1 flex flex-col overflow-hidden'>
+          {/* Stats Row */}
+          <div className='grid grid-cols-4 gap-4 mb-6 shrink-0'>
             <StatCard label='Total Files' value={files.length} trend={trend} C={C} />
             <StatCard
               label='Total Downloads'
@@ -451,19 +453,19 @@ function Dashboard() {
           </div>
 
           {/* Charts */}
-          <div className='grid grid-cols-1 md:grid-cols-3 gap-4 mb-6'>
+          <div className='grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 shrink-0'>
             <FileTypesChart files={files} />
             <UploadActivityChart files={files} />
             <DownloadActivityChart files={files} />
           </div>
 
-          {/* Files Table */}
+          {/* Files Table - TAKES REST OF HEIGHT, SCROLLS INTERNALLY */}
           <div
-            className='rounded-xl'
+            className='rounded-xl flex flex-col overflow-hidden flex-1'
             style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}
           >
             <div
-              className='p-5 flex items-center justify-between'
+              className='p-5 flex items-center justify-between shrink-0'
               style={{ borderBottom: `1px solid ${C.border}` }}
             >
               <h2 className='text-lg font-bold' style={{ color: C.text }}>
@@ -476,65 +478,67 @@ function Dashboard() {
                 Loading files...
               </p>
             ) : (
-              <table className='w-full'>
-                <thead style={{ backgroundColor: C.bg }}>
-                  <tr className='text-left text-xs uppercase font-semibold' style={{ color: C.muted }}>
-                    <th className='px-5 py-3'>Name</th>
-                    <th className='px-5 py-3'>Size</th>
-                    <th className='px-5 py-3'>Uploaded</th>
-                    <th className='px-5 py-3'>Downloads</th>
-                    <th className='px-5 py-3'>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredFiles.map((file) => (
-                    <tr
-                      key={file.id}
-                      className='transition'
-                      style={{ borderTop: `1px solid ${C.border}` }}
-                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = C.bg)}
-                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                    >
-                      <td className='px-5 py-3 font-medium text-sm' style={{ color: C.text }}>
-                        {file.original_name}
-                      </td>
-                      <td className='px-5 py-3 text-sm' style={{ color: C.muted }}>
-                        {formatSize(file.file_size)}
-                      </td>
-                      <td className='px-5 py-3 text-sm' style={{ color: C.muted }}>
-                        {formatDate(file.uploaded_at)}
-                      </td>
-                      <td className='px-5 py-3 text-sm' style={{ color: C.muted }}>
-                        {file.download_count || 0}
-                      </td>
-                      <td className='px-5 py-3 space-x-3'>
-                        <button
-                          onClick={() => handleDownload(file)}
-                          className='hover:underline text-sm font-medium'
-                          style={{ color: C.primary }}
-                        >
-                          Download
-                        </button>
-                        <button
-                          onClick={() => handleDelete(file.id)}
-                          className='hover:underline text-sm font-medium'
-                          style={{ color: '#ef4444' }}
-                        >
-                          Delete
-                        </button>
-                      </td>
+              <div className='flex-1 overflow-y-auto'>
+                <table className='w-full'>
+                  <thead style={{ backgroundColor: C.bg }} className='sticky top-0 z-10'>
+                    <tr className='text-left text-xs uppercase font-semibold' style={{ color: C.muted }}>
+                      <th className='px-5 py-3'>Name</th>
+                      <th className='px-5 py-3'>Size</th>
+                      <th className='px-5 py-3'>Uploaded</th>
+                      <th className='px-5 py-3'>Downloads</th>
+                      <th className='px-5 py-3'>Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-
-            {!loadingFiles && filteredFiles.length === 0 && (
-              <p className='text-center py-8 text-sm' style={{ color: C.muted }}>
-                {files.length === 0
-                  ? 'No files uploaded yet. Upload your first file!'
-                  : 'No files match your search.'}
-              </p>
+                  </thead>
+                  <tbody>
+                    {filteredFiles.map((file) => (
+                      <tr
+                        key={file.id}
+                        className='transition'
+                        style={{ borderTop: `1px solid ${C.border}` }}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = C.bg)}
+                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                      >
+                        <td className='px-5 py-3 font-medium text-sm' style={{ color: C.text }}>
+                          {file.original_name}
+                        </td>
+                        <td className='px-5 py-3 text-sm' style={{ color: C.muted }}>
+                          {formatSize(file.file_size)}
+                        </td>
+                        <td className='px-5 py-3 text-sm' style={{ color: C.muted }}>
+                          {formatDate(file.uploaded_at)}
+                        </td>
+                        <td className='px-5 py-3 text-sm' style={{ color: C.muted }}>
+                          {file.download_count || 0}
+                        </td>
+                        <td className='px-5 py-3 space-x-3'>
+                          <button
+                            onClick={() => handleDownload(file)}
+                            className='hover:underline text-sm font-medium'
+                            style={{ color: C.primary }}
+                          >
+                            Download
+                          </button>
+                          <button
+                            onClick={() => handleDelete(file.id)}
+                            className='hover:underline text-sm font-medium'
+                            style={{ color: '#ef4444' }}
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                
+                {filteredFiles.length === 0 && (
+                  <p className='text-center py-8 text-sm' style={{ color: C.muted }}>
+                    {files.length === 0
+                      ? 'No files uploaded yet. Upload your first file!'
+                      : 'No files match your search.'}
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </div>

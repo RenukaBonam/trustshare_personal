@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from pydantic import BaseModel
 
 from ..database import get_db
 from .. import models, schemas
@@ -9,8 +10,13 @@ from ..auth import (
     create_access_token,
     get_current_user,
 )
+from ..mongo import log_activity 
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+
+class VerifyPasswordRequest(BaseModel):
+    password: str
 
 
 @router.post("/register", response_model=schemas.UserResponse, status_code=status.HTTP_201_CREATED)
@@ -32,6 +38,8 @@ def register(user_data: schemas.UserRegister, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
 
+    log_activity(new_user.id, new_user.email, "REGISTER", {"name": new_user.name})
+
     return new_user
 
 
@@ -47,6 +55,8 @@ def login(credentials: schemas.UserLogin, db: Session = Depends(get_db)):
 
     access_token = create_access_token(data={"sub": str(user.id)})
 
+    log_activity(user.id, user.email, "LOGIN", {"status": "success"})
+
     return {
         "access_token": access_token,
         "token_type": "bearer",
@@ -58,3 +68,17 @@ def login(credentials: schemas.UserLogin, db: Session = Depends(get_db)):
 def get_me(current_user: models.User = Depends(get_current_user)):
     """Get current logged-in user info."""
     return current_user
+
+
+@router.post("/verify-password")
+def verify_password_endpoint(
+    payload: VerifyPasswordRequest,
+    current_user: models.User = Depends(get_current_user),
+):
+    """Re-verify the current user's password for sensitive actions."""
+    if not verify_password(payload.password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect password",
+        )
+    return {"verified": True}

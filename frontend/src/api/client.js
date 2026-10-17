@@ -24,15 +24,25 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      const path = window.location.pathname;
-      if (!['/login', '/register', '/'].includes(path)) {
-        window.location.href = '/login';
+      const requestUrl = error.config?.url || '';
+      
+      // DEBUG LOG
+      console.log('--- 401 ERROR ---');
+      console.log('Failed URL:', requestUrl);
+      
+      if (!requestUrl.includes('/auth/verify-password')) {
+        console.log('Logging out because it was not verify-password');
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        const path = window.location.pathname;
+        if (!['/login', '/register', '/'].includes(path)) {
+          window.location.href = '/login';
+        }
+      } else {
+        console.log('Ignored 401 from verify-password');
       }
     }
     return Promise.reject(error);
   }
 );
-
 export default api;

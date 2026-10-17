@@ -1,18 +1,8 @@
 import {
-  PieChart,
-  Pie,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  Legend,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
+  PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid,
 } from 'recharts';
 
-// ============ FILE TYPES DONUT ============
 const CATEGORY_COLORS = {
   Documents: '#7f9d5c',
   Images: '#e0a82e',
@@ -27,19 +17,8 @@ const getFileCategory = (mimeType) => {
   if (mimeType.startsWith('image/')) return 'Images';
   if (mimeType.startsWith('video/')) return 'Videos';
   if (mimeType.startsWith('audio/')) return 'Audio';
-  if (
-    mimeType.includes('pdf') ||
-    mimeType.includes('word') ||
-    mimeType.includes('document') ||
-    mimeType.includes('text')
-  )
-    return 'Documents';
-  if (
-    mimeType.includes('zip') ||
-    mimeType.includes('rar') ||
-    mimeType.includes('compressed')
-  )
-    return 'Archives';
+  if (mimeType.includes('pdf') || mimeType.includes('word') || mimeType.includes('document') || mimeType.includes('text')) return 'Documents';
+  if (mimeType.includes('zip') || mimeType.includes('rar') || mimeType.includes('compressed')) return 'Archives';
   return 'Other';
 };
 
@@ -58,69 +37,33 @@ export function FileTypesChart({ files }) {
 
   if (data.length === 0) {
     return (
-      <div
-        className='rounded-xl p-5 flex flex-col'
-        style={{
-          backgroundColor: '#ffffff',
-          border: '1px solid #e8e4dc',
-          minHeight: '280px',
-        }}
-      >
-        <h3 className='text-base font-bold mb-4' style={{ color: '#0f172a' }}>
-          Files by Type
-        </h3>
+      <div className='rounded-xl p-4 flex flex-col' style={{ backgroundColor: '#ffffff', border: '1px solid #e8e4dc', minHeight: '230px' }}>
+        <h3 className='text-base font-bold mb-2' style={{ color: '#0f172a' }}>Files by Type</h3>
         <div className='flex-1 flex items-center justify-center'>
-          <p className='text-sm' style={{ color: '#94a3b8' }}>
-            No files yet
-          </p>
+          <p className='text-sm' style={{ color: '#94a3b8' }}>No files yet</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div
-      className='rounded-xl p-5'
-      style={{ backgroundColor: '#ffffff', border: '1px solid #e8e4dc' }}
-    >
-      <h3 className='text-base font-bold mb-4' style={{ color: '#0f172a' }}>
-        Files by Type
-      </h3>
-      <ResponsiveContainer width='100%' height={220}>
+    <div className='rounded-xl p-4' style={{ backgroundColor: '#ffffff', border: '1px solid #e8e4dc' }}>
+      <h3 className='text-base font-bold mb-2' style={{ color: '#0f172a' }}>Files by Type</h3>
+      <ResponsiveContainer width='100%' height={180}>
         <PieChart>
-          <Pie
-            data={data}
-            cx='50%'
-            cy='50%'
-            innerRadius={50}
-            outerRadius={80}
-            paddingAngle={3}
-            dataKey='value'
-          >
+          <Pie data={data} cx='50%' cy='50%' innerRadius={45} outerRadius={70} paddingAngle={3} dataKey='value'>
             {data.map((entry, index) => (
               <Cell key={`cell-${index}`} fill={entry.color} />
             ))}
           </Pie>
-          <Tooltip
-            contentStyle={{
-              borderRadius: '8px',
-              border: '1px solid #e8e4dc',
-              fontSize: '12px',
-            }}
-          />
-          <Legend
-            verticalAlign='bottom'
-            height={40}
-            iconType='circle'
-            wrapperStyle={{ fontSize: '12px' }}
-          />
+          <Tooltip contentStyle={{ borderRadius: '8px', border: '1px solid #e8e4dc', fontSize: '12px' }} />
+          <Legend verticalAlign='bottom' height={30} iconType='circle' wrapperStyle={{ fontSize: '11px' }} />
         </PieChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
-// ============ UPLOAD ACTIVITY ============
 export function UploadActivityChart({ files }) {
   const days = [];
   for (let i = 6; i >= 0; i--) {
@@ -140,44 +83,21 @@ export function UploadActivityChart({ files }) {
   });
 
   return (
-    <div
-      className='rounded-xl p-5'
-      style={{ backgroundColor: '#ffffff', border: '1px solid #e8e4dc' }}
-    >
-      <h3 className='text-base font-bold mb-4' style={{ color: '#0f172a' }}>
-        Upload Activity (Last 7 Days)
-      </h3>
-      <ResponsiveContainer width='100%' height={220}>
+    <div className='rounded-xl p-4' style={{ backgroundColor: '#ffffff', border: '1px solid #e8e4dc' }}>
+      <h3 className='text-base font-bold mb-2' style={{ color: '#0f172a' }}>Upload Activity</h3>
+      <ResponsiveContainer width='100%' height={180}>
         <BarChart data={days} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
           <CartesianGrid strokeDasharray='3 3' stroke='#f1f5f9' vertical={false} />
-          <XAxis
-            dataKey='label'
-            tick={{ fontSize: 12, fill: '#94a3b8' }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            tick={{ fontSize: 12, fill: '#94a3b8' }}
-            axisLine={false}
-            tickLine={false}
-            allowDecimals={false}
-          />
-          <Tooltip
-            contentStyle={{
-              borderRadius: '8px',
-              border: '1px solid #e8e4dc',
-              fontSize: '12px',
-            }}
-            cursor={{ fill: '#f5f3ee' }}
-          />
-          <Bar dataKey='uploads' fill='#7f9d5c' radius={[6, 6, 0, 0]} maxBarSize={40} />
+          <XAxis dataKey='label' tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+          <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} />
+          <Tooltip contentStyle={{ borderRadius: '8px', border: '1px solid #e8e4dc', fontSize: '12px' }} cursor={{ fill: '#f5f3ee' }} />
+          <Bar dataKey='uploads' fill='#7f9d5c' radius={[4, 4, 0, 0]} maxBarSize={30} />
         </BarChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
-// ============ DOWNLOAD ACTIVITY ============
 export function DownloadActivityChart({ files }) {
   const days = [];
   for (let i = 6; i >= 0; i--) {
@@ -200,37 +120,15 @@ export function DownloadActivityChart({ files }) {
   }
 
   return (
-    <div
-      className='rounded-xl p-5'
-      style={{ backgroundColor: '#ffffff', border: '1px solid #e8e4dc' }}
-    >
-      <h3 className='text-base font-bold mb-4' style={{ color: '#0f172a' }}>
-        Download Activity (Last 7 Days)
-      </h3>
-      <ResponsiveContainer width='100%' height={220}>
+    <div className='rounded-xl p-4' style={{ backgroundColor: '#ffffff', border: '1px solid #e8e4dc' }}>
+      <h3 className='text-base font-bold mb-2' style={{ color: '#0f172a' }}>Download Activity</h3>
+      <ResponsiveContainer width='100%' height={180}>
         <BarChart data={days} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
           <CartesianGrid strokeDasharray='3 3' stroke='#f1f5f9' vertical={false} />
-          <XAxis
-            dataKey='label'
-            tick={{ fontSize: 12, fill: '#94a3b8' }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            tick={{ fontSize: 12, fill: '#94a3b8' }}
-            axisLine={false}
-            tickLine={false}
-            allowDecimals={false}
-          />
-          <Tooltip
-            contentStyle={{
-              borderRadius: '8px',
-              border: '1px solid #e8e4dc',
-              fontSize: '12px',
-            }}
-            cursor={{ fill: '#f5f3ee' }}
-          />
-          <Bar dataKey='downloads' fill='#e0a82e' radius={[6, 6, 0, 0]} maxBarSize={40} />
+          <XAxis dataKey='label' tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+          <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} />
+          <Tooltip contentStyle={{ borderRadius: '8px', border: '1px solid #e8e4dc', fontSize: '12px' }} cursor={{ fill: '#f5f3ee' }} />
+          <Bar dataKey='downloads' fill='#e0a82e' radius={[4, 4, 0, 0]} maxBarSize={30} />
         </BarChart>
       </ResponsiveContainer>
     </div>
