@@ -10,7 +10,7 @@ from ..auth import (
     create_access_token,
     get_current_user,
 )
-from ..mongo import log_activity 
+# from ..mongo import log_activity  # Disabled for Milestone 1 (M2 Feature)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -21,6 +21,7 @@ class VerifyPasswordRequest(BaseModel):
 
 @router.post("/register", response_model=schemas.UserResponse, status_code=status.HTTP_201_CREATED)
 def register(user_data: schemas.UserRegister, db: Session = Depends(get_db)):
+    # Check if email already exists
     existing = db.query(models.User).filter(models.User.email == user_data.email).first()
     if existing:
         raise HTTPException(
@@ -28,6 +29,7 @@ def register(user_data: schemas.UserRegister, db: Session = Depends(get_db)):
             detail="Email already registered",
         )
 
+    # Create new user
     new_user = models.User(
         name=user_data.name,
         email=user_data.email,
@@ -38,13 +40,14 @@ def register(user_data: schemas.UserRegister, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
 
-    log_activity(new_user.id, new_user.email, "REGISTER", {"name": new_user.name})
+    # log_activity(new_user.id, new_user.email, "REGISTER", {"name": new_user.name})  # M2 Feature
 
     return new_user
 
 
 @router.post("/login", response_model=schemas.Token)
 def login(credentials: schemas.UserLogin, db: Session = Depends(get_db)):
+    # Find user by email
     user = db.query(models.User).filter(models.User.email == credentials.email).first()
 
     if not user or not verify_password(credentials.password, user.hashed_password):
@@ -53,9 +56,10 @@ def login(credentials: schemas.UserLogin, db: Session = Depends(get_db)):
             detail="Invalid email or password",
         )
 
+    # Create JWT
     access_token = create_access_token(data={"sub": str(user.id)})
 
-    log_activity(user.id, user.email, "LOGIN", {"status": "success"})
+    # log_activity(user.id, user.email, "LOGIN", {"status": "success"})  # M2 Feature
 
     return {
         "access_token": access_token,
@@ -66,7 +70,6 @@ def login(credentials: schemas.UserLogin, db: Session = Depends(get_db)):
 
 @router.get("/me", response_model=schemas.UserResponse)
 def get_me(current_user: models.User = Depends(get_current_user)):
-    """Get current logged-in user info."""
     return current_user
 
 
@@ -75,7 +78,6 @@ def verify_password_endpoint(
     payload: VerifyPasswordRequest,
     current_user: models.User = Depends(get_current_user),
 ):
-    """Re-verify the current user's password for sensitive actions."""
     if not verify_password(payload.password, current_user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
