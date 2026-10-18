@@ -4,28 +4,41 @@ import {
 } from 'recharts';
 
 const CATEGORY_COLORS = {
-  Documents: '#7f9d5c',
-  Images: '#e0a82e',
-  Videos: '#8b5cf6',
-  Audio: '#f59e0b',
-  Archives: '#ef4444',
-  Other: '#94a3b8',
+  PDF: '#16a34a',
+  DOCX: '#3b82f6',
+  XLSX: '#ef4444',
+  PPTX: '#f97316',
+  TXT: '#94a3b8',
+  CSV: '#0ea5e9',
+  ZIP: '#8b5cf6',
+  PNG: '#ec4899',
+  JPG: '#f43f5e',
+  JPEG: '#e11d48',
+  GIF: '#d946ef',
+  SVG: '#c026d3',
+  MP4: '#f59e0b',
+  MP3: '#eab308',
+  OTHER: '#64748b',
 };
 
-const getFileCategory = (mimeType) => {
-  if (!mimeType) return 'Other';
-  if (mimeType.startsWith('image/')) return 'Images';
-  if (mimeType.startsWith('video/')) return 'Videos';
-  if (mimeType.startsWith('audio/')) return 'Audio';
-  if (mimeType.includes('pdf') || mimeType.includes('word') || mimeType.includes('document') || mimeType.includes('text')) return 'Documents';
-  if (mimeType.includes('zip') || mimeType.includes('rar') || mimeType.includes('compressed')) return 'Archives';
-  return 'Other';
+const getFileCategory = (mimeType, fileName) => {
+  if (!fileName) return 'OTHER';
+  
+  const ext = fileName.split('.').pop().toUpperCase();
+  
+  if (CATEGORY_COLORS[ext]) return ext;
+  
+  if (mimeType && mimeType.startsWith('image/')) return 'IMAGE';
+  if (mimeType && mimeType.startsWith('video/')) return 'VIDEO';
+  if (mimeType && mimeType.startsWith('audio/')) return 'AUDIO';
+  
+  return 'OTHER';
 };
 
 export function FileTypesChart({ files }) {
-  const counts = {};
+    const counts = {};
   files.forEach((f) => {
-    const cat = getFileCategory(f.file_type);
+    const cat = getFileCategory(f.file_type, f.original_name);
     counts[cat] = (counts[cat] || 0) + 1;
   });
 

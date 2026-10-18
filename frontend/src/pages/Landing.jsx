@@ -28,7 +28,7 @@ function Landing() {
   };
 
   return (
-    <div className='min-h-screen relative overflow-hidden' style={{ backgroundColor: C.bg }}>
+    <div className='min-h-screen relative overflow-hidden scroll-smooth' style={{ backgroundColor: C.bg }}>
       {/* Intro overlay */}
       <div
         className={`fixed inset-0 z-50 flex items-center justify-center pointer-events-none transition-opacity duration-500 ${
@@ -55,16 +55,10 @@ function Landing() {
         </Link>
 
         <div className='hidden md:flex items-center gap-8'>
-          {['Features', 'Security', 'Pricing', 'Docs'].map((item) => (
-            <a
-              key={item}
-              href='#'
-              className='text-sm font-medium transition hover:opacity-70'
-              style={{ color: C.text }}
-            >
-              {item}
-            </a>
-          ))}
+          <a href="#features" className='text-sm font-medium transition hover:opacity-70' style={{ color: C.text }}>Features</a>
+          <Link to="/how-it-works" className='text-sm font-medium transition hover:opacity-70' style={{ color: C.text }}>How It Works</Link>
+          <a href="#security" className='text-sm font-medium transition hover:opacity-70' style={{ color: C.text }}>Security</a>
+          <a href="#" className='text-sm font-medium transition hover:opacity-70' style={{ color: C.text }}>About</a>
         </div>
 
         <div className='flex items-center gap-3'>
@@ -122,17 +116,18 @@ function Landing() {
               >
                 Start free
               </Link>
-              <button
+              <Link
+                to="/how-it-works"
                 className='px-6 py-3 rounded-full font-semibold text-sm transition hover:bg-white flex items-center gap-2'
                 style={{ color: C.sidebar, border: `1.5px solid ${C.sidebar}` }}
               >
                 See how it works
-              </button>
+              </Link>
             </div>
 
             {/* Trust indicators */}
             <div className='flex flex-wrap items-center gap-6'>
-              {['AES-256', 'Zero-knowledge', 'Role-based access'].map((label, i) => (
+              {['AES-256', 'Zero-knowledge', 'GDPR ready'].map((label, i) => (
                 <div key={i} className='flex items-center gap-2'>
                   <svg className='w-4 h-4' fill='none' stroke={C.primary} strokeWidth='2.5' viewBox='0 0 24 24'>
                     <path strokeLinecap='round' strokeLinejoin='round' d='M5 13l4 4L19 7' />
@@ -212,7 +207,7 @@ function Landing() {
                 className='px-4 py-2 rounded-full shadow-md text-xs font-medium'
                 style={{ backgroundColor: C.accent, color: C.sidebar }}
               >
-                Priya uploaded this file
+                Priya opened this file
               </div>
             </div>
           </div>
@@ -220,7 +215,7 @@ function Landing() {
       </section>
 
       {/* 3-feature banner (dark green) */}
-      <section className='relative z-10 px-8 pb-16'>
+      <section id="security" className='relative z-10 px-8 pb-16'>
         <div className='max-w-7xl mx-auto'>
           <div
             className='grid grid-cols-1 md:grid-cols-3 gap-8 rounded-3xl p-10'
@@ -268,7 +263,7 @@ function Landing() {
       </section>
 
       {/* Features Section */}
-      <section className='relative z-10 px-8 py-16'>
+      <section id="features" className='relative z-10 px-8 py-16'>
         <div className='max-w-7xl mx-auto'>
           <div className='text-center mb-12'>
             <div
