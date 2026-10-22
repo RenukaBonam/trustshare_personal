@@ -6,6 +6,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import Dashboard from './pages/Dashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import HowItWorks from './pages/HowItWorks';
+import SharedFile from './SharedFile';
 
 const App = () => {
   return (
@@ -18,6 +19,7 @@ const App = () => {
       <Route path="/dashboard" element={<Dashboard/>}/>
       <Route path="/admin" element={<AdminDashboard/>}/>
       <Route path="/how-it-works" element={<HowItWorks/>}/>
+      <Route path="/shared/:token" element={<SharedFile />} />
     </Routes>
   )
 }

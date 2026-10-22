@@ -12,7 +12,10 @@ export const filesAPI = {
   },
 
   list: async () => {
-    const res = await api.get('/files/list');
+    // Explicitly tell Axios this is JSON
+    const res = await api.get('/files/list', {
+      headers: { 'Accept': 'application/json' }
+    });
     return res.data;
   },
 
@@ -22,7 +25,15 @@ export const filesAPI = {
   },
 
   download: async (fileId) => {
-    const res = await api.get(`/files/${fileId}/download`);
+    // Explicitly tell Axios this is a Blob (Binary file)
+    const res = await api.get(`/files/${fileId}/download`, {
+      responseType: 'blob',
+    });
+    return res;
+  },
+
+  share: async (fileId) => {
+    const res = await api.post(`/files/${fileId}/share`);
     return res.data;
   },
 };

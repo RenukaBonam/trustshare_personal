@@ -28,14 +28,20 @@ class User(Base):
 
 class File(Base):
     __tablename__ = "files"
-
+    
     id = Column(Integer, primary_key=True, index=True)
     original_name = Column(String(255), nullable=False)
-    stored_name = Column(String(255), nullable=False)  
-    file_size = Column(BigInteger, nullable=False)     
-    file_type = Column(String(100), nullable=False)   
+    stored_name = Column(String(255), nullable=False)
+    file_size = Column(BigInteger, nullable=False)
+    file_type = Column(String(100), nullable=False)
     storage_path = Column(String(500), nullable=False)
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     download_count = Column(Integer, default=0, nullable=False)
+    
+    encryption_key = Column(String(255), nullable=True) 
+
+    share_token = Column(String(255), nullable=True, unique=True, index=True)
+    share_expires_at = Column(DateTime(timezone=True), nullable=True)
+    
     uploaded_at = Column(DateTime(timezone=True), server_default=func.now())
     owner = relationship("User", back_populates="files")
