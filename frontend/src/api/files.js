@@ -36,4 +36,9 @@ export const filesAPI = {
     const res = await api.post(`/files/${fileId}/share`);
     return res.data;
   },
+
+    revokeShare: async (fileId) => {
+    const res = await api.post(`/files/${fileId}/revoke-share`);
+    return res.data;
+  },
 };

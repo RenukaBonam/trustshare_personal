@@ -197,3 +197,25 @@ def access_shared_file(
         media_type=file.file_type,
         headers={"Content-Disposition": f'attachment; filename="{file.original_name}"'}
     )
+
+@router.post("/{file_id}/revoke-share")
+def revoke_share_link(
+    file_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    file = db.query(models.File).filter(models.File.id == file_id).first()
+
+    if not file:
+        raise HTTPException(status_code=404, detail="File not found")
+    
+    # Access Control: Only the owner can revoke the link
+    if file.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    # Destroy the token and expiry
+    file.share_token = None
+    file.share_expires_at = None
+    db.commit()
+
+    return {"message": "Share link revoked successfully"}

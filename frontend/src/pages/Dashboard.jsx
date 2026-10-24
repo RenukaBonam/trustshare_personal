@@ -64,16 +64,11 @@ function Dashboard() {
 
   const handleLogout = () => { authAPI.logout(); navigate('/login', { replace: true }); };
 
-    const handleUpload = async (backendFile) => {
+  const handleUpload = async (backendFile) => {
     try {
-      // 1. Upload the file
       await filesAPI.upload(backendFile);
-      
-      // 2. Fetch the updated list from the database
       const data = await filesAPI.list();
-      
-      // 3. Force React to update the UI
-      setFiles(data); 
+      setFiles(data);
     } catch (err) { 
       console.error(err);
       alert('Upload failed');
@@ -82,24 +77,21 @@ function Dashboard() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure?')) return;
+    if (!window.confirm('Are you sure you want to delete this file?')) return;
     try {
       await filesAPI.delete(id);
       setFiles(files.filter((f) => f.id !== id));
     } catch (err) { alert('Failed to delete file'); }
   };
 
-    const handleDownload = async (file) => {
+  const handleDownload = async (file) => {
     try {
-      // 1. Get the Blob from the backend
       const response = await filesAPI.download(file.id);
       const blob = response.data;
 
-      // 2. Refresh the list (to update the download count)
       const data = await filesAPI.list();
       setFiles(data);
 
-      // 3. Trigger browser download
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -114,7 +106,6 @@ function Dashboard() {
     }
   };
 
-  // Generate secure sharing link
   const handleShare = async (file) => {
     try {
       const data = await filesAPI.share(file.id);
@@ -123,6 +114,19 @@ function Dashboard() {
     } catch (err) {
       console.error(err);
       alert('Failed to generate share link');
+    }
+  };
+
+  const handleRevoke = async (file) => {
+    if (!window.confirm('Are you sure you want to revoke the share link? Anyone with the current link will lose access.')) return;
+    try {
+      await filesAPI.revokeShare(file.id);
+      alert('Share link revoked successfully.');
+      const data = await filesAPI.list();
+      setFiles(data);
+    } catch (err) {
+      console.error(err);
+      alert('Failed to revoke link');
     }
   };
 
@@ -260,10 +264,19 @@ function Dashboard() {
                         <td className='px-4 py-3 text-sm' style={{ color: C.muted }}>{formatSize(file.file_size)}</td>
                         <td className='px-4 py-3 text-sm' style={{ color: C.muted }}>{formatDate(file.uploaded_at)}</td>
                         <td className='px-4 py-3 text-sm' style={{ color: C.muted }}>{file.download_count || 0}</td>
-                        <td className='px-4 py-3 space-x-3'>
-                          <button onClick={() => handleDownload(file)} className='hover:underline text-sm font-medium' style={{ color: C.primary }}>Download</button>
-                          <button onClick={() => handleShare(file)} className='hover:underline text-sm font-medium' style={{ color: C.accent }}>Share</button>
-                          <button onClick={() => handleDelete(file.id)} className='hover:underline text-sm font-medium' style={{ color: '#ef4444' }}>Delete</button>
+                        <td className='px-4 py-3 space-x-2'>
+                          <button onClick={() => handleDownload(file)} className='hover:underline text-sm font-medium' style={{ color: C.primary }}>
+                            Download
+                          </button>
+                          <button onClick={() => handleShare(file)} className='hover:underline text-sm font-medium' style={{ color: C.accent }}>
+                            Share
+                          </button>
+                          <button onClick={() => handleRevoke(file)} className='hover:underline text-sm font-medium' style={{ color: '#c9503a' }}>
+                            Revoke
+                          </button>
+                          <button onClick={() => handleDelete(file.id)} className='hover:underline text-sm font-medium' style={{ color: '#ef4444' }}>
+                            Delete
+                          </button>
                         </td>
                       </tr>
                     ))}
