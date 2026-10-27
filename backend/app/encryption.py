@@ -1,44 +1,53 @@
 import os
-from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-from cryptography.hazmat.primitives import padding
-from cryptography.hazmat.backends import default_backend
 import base64
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.fernet import Fernet
+from dotenv import load_dotenv
 
-# AES-256 uses a 32-byte key
+load_dotenv()
+
+# Master Key for Envelope Encryption (Encrypts the file keys in the DB)
+MASTER_KEY_STR = os.getenv("MASTER_KEY")
+if not MASTER_KEY_STR:
+    raise ValueError("MASTER_KEY is missing from .env")
+
+master_fernet = Fernet(MASTER_KEY_STR.encode())
+
 def generate_key() -> str:
-    """Generate a random 256-bit AES key and return as base64 string."""
-    key = os.urandom(32)
-    return base64.b64encode(key).decode('utf-8')
+    """Generates a 256-bit key and encrypts it with the Master Key (Envelope Encryption)."""
+    raw_key = AESGCM.generate_key(bit_length=256)
+    base64_key = base64.b64encode(raw_key).decode('utf-8')
+    # Encrypt the key before storing it in Postgres
+    protected_key = master_fernet.encrypt(base64_key.encode()).decode('utf-8')
+    return protected_key
 
-def encrypt_file(file_data: bytes, base64_key: str) -> bytes:
-    """Encrypt file bytes using AES-256 CBC."""
-    key = base64.b64decode(base64_key)
-    iv = os.urandom(16) # Initialization Vector
-    
-    # Pad the data to be a multiple of 16 bytes
-    padder = padding.PKCS7(128).padder()
-    padded_data = padder.update(file_data) + padder.finalize()
-    
-    # Encrypt
-    cipher = Cipher(algorithms.AES(key), modes.CBC(iv), backend=default_backend())
-    encryptor = cipher.encryptor()
-    encrypted_data = encryptor.update(padded_data) + encryptor.finalize()
-    
-    # Return IV + Encrypted data (we need the IV to decrypt it later)
-    return iv + encrypted_data
-
-def decrypt_file(encrypted_data: bytes, base64_key: str) -> bytes:
-    """Decrypt file bytes using AES-256 CBC."""
+def encrypt_file(file_data: bytes, protected_key: str) -> bytes:
+    """Encrypts file using AES-256-GCM."""
+    # 1. Decrypt the protected key using Master Key
+    base64_key = master_fernet.decrypt(protected_key.encode()).decode('utf-8')
     key = base64.b64decode(base64_key)
     
-    iv = encrypted_data[:16]
-    ciphertext = encrypted_data[16:]
+    aesgcm = AESGCM(key)
+    nonce = os.urandom(12) # 12-byte nonce for GCM
     
-    cipher = Cipher(algorithms.AES(key), modes.CBC(iv), backend=default_backend())
-    decryptor = cipher.decryptor()
-    padded_data = decryptor.update(ciphertext) + decryptor.finalize()
+    # Encrypt and get the authentication tag appended
+    ciphertext = aesgcm.encrypt(nonce, file_data, None)
     
-    unpadder = padding.PKCS7(128).unpadder()
-    decrypted_data = unpadder.update(padded_data) + unpadder.finalize()
+    # Return nonce + ciphertext (we need the nonce to decrypt)
+    return nonce + ciphertext
+
+def decrypt_file(encrypted_data: bytes, protected_key: str) -> bytes:
+    """Decrypts file using AES-256-GCM."""
+    # 1. Decrypt the protected key
+    base64_key = master_fernet.decrypt(protected_key.encode()).decode('utf-8')
+    key = base64.b64decode(base64_key)
+    
+    # 2. Extract nonce (first 12 bytes) and ciphertext
+    nonce = encrypted_data[:12]
+    ciphertext = encrypted_data[12:]
+    
+    aesgcm = AESGCM(key)
+    # 3. Decrypt and verify authentication tag automatically
+    decrypted_data = aesgcm.decrypt(nonce, ciphertext, None)
     
     return decrypted_data

@@ -1,16 +1,18 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
-from datetime import datetime, timedelta, timezone
-import secrets
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+from datetime import datetime, timedelta, timezone
 import os
 import uuid
 import io
+import secrets
+from cryptography.exceptions import InvalidTag
 
 from ..database import get_db
 from .. import models, schemas
 from ..auth import get_current_user
 from ..encryption import generate_key, encrypt_file, decrypt_file
+from ..supabase_storage import upload_encrypted_file, download_encrypted_file
 
 router = APIRouter(prefix="/files", tags=["Files"])
 
@@ -35,21 +37,19 @@ async def upload_file(
             detail=f"File too large. Max {MAX_FILE_SIZE_MB} MB allowed.",
         )
 
-    # 1. Generate unique AES-256 key
+    # 1. Generate unique protected AES-256 key (Envelope Encryption)
     encryption_key = generate_key()
 
-    # 2. Encrypt the file contents
+    # 2. Encrypt the file contents using AES-256-GCM
     encrypted_contents = encrypt_file(contents, encryption_key)
 
-    # 3. Save ENCRYPTED file to disk
+    # 3. Save ENCRYPTED file (S3 or Local)
     ext = os.path.splitext(file.filename)[1]
-    stored_name = f"{uuid.uuid4().hex}{ext}.enc" # .enc means encrypted
-    storage_path = os.path.join(UPLOAD_DIR, stored_name)
+    stored_name = f"{uuid.uuid4().hex}{ext}.enc"
+    
+    storage_path = upload_encrypted_file(encrypted_contents, stored_name)
 
-    with open(storage_path, "wb") as f:
-        f.write(encrypted_contents)
-
-    # 4. Save metadata + encryption key to DB
+    # 4. Save metadata + protected key to DB
     new_file = models.File(
         original_name=file.filename,
         stored_name=stored_name,
@@ -57,7 +57,7 @@ async def upload_file(
         file_type=file.content_type or "application/octet-stream",
         storage_path=storage_path,
         owner_id=current_user.id,
-        encryption_key=encryption_key # Store the key
+        encryption_key=encryption_key
     )
     db.add(new_file)
     db.commit()
@@ -78,7 +78,6 @@ def list_files(
     )
     return files
 
-# NEW: Real File Download with Decryption
 @router.get("/{file_id}/download")
 def download_file(
     file_id: int,
@@ -93,12 +92,17 @@ def download_file(
     if file.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    # 1. Read ENCRYPTED bytes from disk
-    with open(file.storage_path, "rb") as f:
-        encrypted_contents = f.read()
+    # 1. Read ENCRYPTED bytes from S3 or Local
+    encrypted_contents = download_encrypted_file(file.storage_path)
 
     # 2. Decrypt in memory using the key
-    decrypted_contents = decrypt_file(encrypted_contents, file.encryption_key)
+    try:
+        decrypted_contents = decrypt_file(encrypted_contents, file.encryption_key)
+    except InvalidTag:
+        raise HTTPException(
+            status_code=400, 
+            detail="Security Alert: File integrity check failed. The file may have been tampered with."
+        )
 
     # 3. Track download
     file.download_count = (file.download_count or 0) + 1
@@ -125,8 +129,10 @@ def delete_file(
     if file.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized to delete this file")
 
-    if os.path.exists(file.storage_path):
-        os.remove(file.storage_path)
+    # Delete from storage (S3 or Local)
+    if not file.storage_path.startswith("s3://"):
+        if os.path.exists(file.storage_path):
+            os.remove(file.storage_path)
 
     db.delete(file)
     db.commit()
@@ -156,17 +162,14 @@ def generate_share_link(
     file.share_expires_at = expiry
     db.commit()
 
-    # Return the link (we will use localhost for dev)
     share_url = f"http://localhost:5173/shared/{token}"
     return {"share_url": share_url, "expires_at": expiry}
-
 
 @router.get("/share/{token}")
 def access_shared_file(
     token: str,
     db: Session = Depends(get_db),
 ):
-    # This endpoint is PUBLIC (no Depends(get_current_user))
     file = db.query(models.File).filter(models.File.share_token == token).first()
 
     if not file:
@@ -174,8 +177,6 @@ def access_shared_file(
 
     # Check if the link has expired
     if file.share_expires_at:
-        # Convert to naive datetime for comparison if needed, 
-        # or ensure both are timezone-aware
         now = datetime.now(timezone.utc)
         expiry = file.share_expires_at
         if expiry.tzinfo is None:
@@ -184,11 +185,17 @@ def access_shared_file(
         if now > expiry:
             raise HTTPException(status_code=403, detail="This link has expired")
 
-    # Read and decrypt
-    with open(file.storage_path, "rb") as f:
-        encrypted_contents = f.read()
+    # Read from S3 or Local
+    encrypted_contents = download_encrypted_file(file.storage_path)
 
-    decrypted_contents = decrypt_file(encrypted_contents, file.encryption_key)
+    try:
+        decrypted_contents = decrypt_file(encrypted_contents, file.encryption_key)
+    except InvalidTag:
+        raise HTTPException(
+            status_code=400, 
+            detail="Security Alert: File integrity check failed. The file may have been tampered with."
+        )
+
     file.download_count = (file.download_count or 0) + 1
     db.commit()
 
@@ -209,11 +216,9 @@ def revoke_share_link(
     if not file:
         raise HTTPException(status_code=404, detail="File not found")
     
-    # Access Control: Only the owner can revoke the link
     if file.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    # Destroy the token and expiry
     file.share_token = None
     file.share_expires_at = None
     db.commit()

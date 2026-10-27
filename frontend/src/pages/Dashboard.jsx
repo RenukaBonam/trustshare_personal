@@ -84,7 +84,7 @@ function Dashboard() {
     } catch (err) { alert('Failed to delete file'); }
   };
 
-  const handleDownload = async (file) => {
+      const handleDownload = async (file) => {
     try {
       const response = await filesAPI.download(file.id);
       const blob = response.data;
@@ -102,7 +102,21 @@ function Dashboard() {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Download failed:', err);
-      alert('Failed to download file.');
+      
+      if (err.response?.data instanceof Blob) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const errorData = JSON.parse(reader.result);
+            alert(errorData.detail || 'Failed to download file.');
+          } catch (e) {
+            alert('Failed to download file.');
+          }
+        };
+        reader.readAsText(err.response.data);
+      } else {
+        alert(err.response?.data?.detail || 'Failed to download file.');
+      }
     }
   };
 

@@ -123,13 +123,12 @@ export function DownloadActivityChart({ files }) {
     });
   }
 
+  // Since we only track the TOTAL download_count per file (not per day),
+  // we will just assign the total downloads to today's date so it doesn't look fake.
   const totalDownloads = files.reduce((sum, f) => sum + (f.download_count || 0), 0);
+  
   if (totalDownloads > 0) {
-    days[days.length - 1].downloads = Math.ceil(totalDownloads / 2);
-    const remaining = totalDownloads - days[days.length - 1].downloads;
-    for (let i = days.length - 2; i >= 0 && remaining > 0; i--) {
-      days[i].downloads = Math.ceil(remaining / 2);
-    }
+    days[days.length - 1].downloads = totalDownloads;
   }
 
   return (
