@@ -14,6 +14,7 @@ function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
   const [files, setFiles] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -31,7 +32,6 @@ function AdminDashboard() {
     danger: '#c9503a', dangerPastel: '#f8e0dd', good: '#5c8c3a',
   };
 
-  // Moved securityFlags up here so computeSystemHealth can use it
   const securityFlags = [
     { id: 1, severity: 'medium', label: '3 failed login attempts', time: '2h ago' },
     { id: 2, severity: 'low', label: '2 unverified emails', time: '1d ago' },
@@ -55,8 +55,13 @@ function AdminDashboard() {
     if (checkingAuth) return;
     const fetchAll = async () => {
       try {
-        const [s, u, f] = await Promise.all([adminAPI.getStats(), adminAPI.getUsers(), adminAPI.getAllFiles()]);
-        setStats(s); setUsers(u); setFiles(f);
+        const [s, u, f, logs] = await Promise.all([
+          adminAPI.getStats(), 
+          adminAPI.getUsers(), 
+          adminAPI.getAllFiles(),
+          adminAPI.getAuditLogs() // <--- Fetching MongoDB Logs
+        ]);
+        setStats(s); setUsers(u); setFiles(f); setAuditLogs(logs);
       } catch (err) { console.error('Admin fetch failed:', err); }
       finally { setLoading(false); }
     };
@@ -139,10 +144,18 @@ function AdminDashboard() {
 
   if (checkingAuth || loading) return <div className='h-screen flex items-center justify-center' style={{ backgroundColor: C.bg }}><p className='text-sm animate-pulse' style={{ color: C.muted }}>Loading admin panel...</p></div>;
 
-  const sections = [ { id: 'overview', label: 'Overview' }, { id: 'users', label: 'Users' }, { id: 'files', label: 'All Files' }, { id: 'activity', label: 'Activity' }, { id: 'settings', label: 'Settings' } ];
+  const sections = [ 
+    { id: 'overview', label: 'Overview' }, 
+    { id: 'users', label: 'Users' }, 
+    { id: 'files', label: 'All Files' }, 
+    { id: 'audit-logs', label: 'Audit Logs' }, // <--- New Tab
+    { id: 'activity', label: 'Activity' }, 
+    { id: 'settings', label: 'Settings' } 
+  ];
 
   return (
-    <div className='h-screen max-h-screen w-screen overflow-hidden flex' style={{ backgroundColor: C.bg }}>
+    <div className='h-screen overflow-hidden flex' style={{ backgroundColor: C.bg }}>
+      {/* SIDEBAR */}
       <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} flex flex-col transition-all duration-300 fixed top-0 left-0 h-screen z-30`} style={{ backgroundColor: C.sidebar }}>
         <div className='p-4' style={{ borderBottom: `1px solid rgba(255,255,255,0.08)` }}>
           <div className='flex items-center justify-between mb-1'>
@@ -171,7 +184,8 @@ function AdminDashboard() {
         </div>
       </aside>
 
-      <main className={`flex-1 flex flex-col h-screen max-h-screen overflow-hidden transition-all duration-300 ${sidebarOpen ? 'ml-64' : 'ml-20'}`}>
+      {/* MAIN */}
+      <main className={`flex-1 flex flex-col h-screen overflow-hidden transition-all duration-300 ${sidebarOpen ? 'ml-64' : 'ml-20'}`}>
         <header className='px-6 py-3 flex items-center justify-between shrink-0' style={{ backgroundColor: C.card, borderBottom: `1px solid ${C.border}` }}>
           <div className='flex items-center gap-3'>
             <div><h1 className='text-lg font-bold' style={{ color: C.text }}>{sections.find((s) => s.id === activeTab)?.label}</h1><p className='text-xs' style={{ color: C.muted }}>System administration</p></div>
@@ -182,7 +196,7 @@ function AdminDashboard() {
           </div>
         </header>
 
-        <div className='p-6 flex-1 flex flex-col overflow-hidden min-h-0'>
+        <div className='p-6 flex-1 flex flex-col overflow-hidden'>
           {activeTab === 'overview' && stats && (
             <div className='flex-1 overflow-y-auto pr-2'>
               <div className='grid grid-cols-4 gap-4 mb-4 shrink-0'>
@@ -301,9 +315,61 @@ function AdminDashboard() {
             </div>
           )}
 
+          {/* AUDIT LOGS TAB */}
+          {activeTab === 'audit-logs' && (
+            <div className='rounded-xl flex flex-col overflow-hidden flex-1' style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+              <div className='p-4 shrink-0' style={{ borderBottom: `1px solid ${C.border}` }}>
+                <h2 className='text-lg font-bold' style={{ color: C.text }}>
+                  System Audit Logs (MongoDB)
+                </h2>
+              </div>
+              <div className='flex-1 overflow-y-auto'>
+                <table className='w-full'>
+                  <thead style={{ backgroundColor: C.bg }} className='sticky top-0 z-10'>
+                    <tr className='text-left text-xs uppercase font-semibold' style={{ color: C.muted }}>
+                      <th className='px-4 py-3'>Time</th>
+                      <th className='px-4 py-3'>User</th>
+                      <th className='px-4 py-3'>Action</th>
+                      <th className='px-4 py-3'>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {auditLogs.map((log, index) => (
+                      <tr key={index} style={{ borderTop: `1px solid ${C.border}` }}>
+                        <td className='px-4 py-3 text-sm' style={{ color: C.muted }}>
+                          {new Date(log.timestamp+'Z').toLocaleString()}
+                        </td>
+                        <td className='px-4 py-3 text-sm font-medium' style={{ color: C.text }}>
+                          {log.email}
+                        </td>
+                        <td className='px-4 py-3'>
+                          <span className='text-[10px] px-2 py-0.5 rounded-full font-semibold'
+                            style={{
+                              backgroundColor: log.action.includes('FAILED') || log.action.includes('UNAUTHORIZED') ? C.dangerPastel : C.pastelGreen,
+                              color: log.action.includes('FAILED') || log.action.includes('UNAUTHORIZED') ? C.danger : C.text
+                            }}>
+                            {log.action}
+                          </span>
+                        </td>
+                        <td className='px-4 py-3 text-sm' style={{ color: C.muted }}>
+                          {JSON.stringify(log.details)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {auditLogs.length === 0 && (
+                  <p className='text-center py-10 text-sm' style={{ color: C.muted }}>
+                    No activity logs found.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           {(activeTab === 'activity' || activeTab === 'settings') && (
             <div className='rounded-xl p-10 text-center flex-1 flex items-center justify-center' style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
-              <p className='text-sm' style={{ color: C.muted }}>This section is planned for Milestone 2.</p>
+              <p className='text-sm' style={{ color: C.muted }}>This section is planned for upcoming milestones.</p>
             </div>
           )}
         </div>

@@ -8,6 +8,13 @@ SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 SUPABASE_BUCKET = os.getenv("SUPABASE_BUCKET", "trustshare-files")
 
+# --- DEBUG PRINTS ---
+print("\n--- SUPABASE DEBUG ---")
+print(f"SUPABASE_URL: {SUPABASE_URL}")
+print(f"SUPABASE_KEY: {SUPABASE_KEY[:15] + '...' if SUPABASE_KEY else 'None'}")
+print(f"SUPABASE_BUCKET: {SUPABASE_BUCKET}")
+print("----------------------\n")
+
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 

@@ -25,4 +25,9 @@ export const adminAPI = {
     const res = await api.delete(`/admin/files/${fileId}`);
     return res.data;
   },
+
+    getAuditLogs: async () => {
+    const res = await api.get('/admin/audit-logs');
+    return res.data;
+  },
 };

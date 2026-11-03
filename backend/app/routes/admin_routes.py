@@ -178,3 +178,22 @@ def admin_delete_file(
     db.delete(file)
     db.commit()
     return None
+
+# ... keep the existing imports and endpoints ...
+
+@router.get("/audit-logs")
+def get_audit_logs(
+    current_user: models.User = Depends(require_admin),
+):
+    """Fetch all activity logs from MongoDB."""
+    from ..mongo import db
+    
+    # Fetch the 100 most recent logs
+    logs = list(db.activity_logs.find({}, {"_id": 0}).sort("timestamp", -1).limit(100))
+    
+    # Format timestamps to strings for the frontend
+    for log in logs:
+        if "timestamp" in log:
+            log["timestamp"] = log["timestamp"].isoformat()
+            
+    return logs
