@@ -22,6 +22,9 @@ function AdminDashboard() {
   const [passwordInput, setPasswordInput] = useState('');
   const [passwordError, setPasswordError] = useState('');
 
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+
   const SYS_QUOTA_GB = 10;
 
   const C = {
@@ -53,17 +56,30 @@ function AdminDashboard() {
 
   useEffect(() => {
     if (checkingAuth) return;
+    
     const fetchAll = async () => {
       try {
+        // 1. Fetch essential dashboard data
         const [s, u, f, logs] = await Promise.all([
           adminAPI.getStats(), 
           adminAPI.getUsers(), 
           adminAPI.getAllFiles(),
-          adminAPI.getAuditLogs() // <--- Fetching MongoDB Logs
+          adminAPI.getAuditLogs()
         ]);
         setStats(s); setUsers(u); setFiles(f); setAuditLogs(logs);
-      } catch (err) { console.error('Admin fetch failed:', err); }
-      finally { setLoading(false); }
+
+        // 2. Fetch notifications separately so it doesn't break the dashboard if it fails
+        try {
+          const notifs = await authAPI.getNotifications();
+          setNotifications(notifs);
+        } catch (notifErr) {
+          console.warn('Notifications not ready yet:', notifErr.message);
+        }
+      } catch (err) { 
+        console.error('Admin fetch failed:', err); 
+      } finally { 
+        setLoading(false); 
+      }
     };
     fetchAll();
   }, [checkingAuth]);
@@ -148,7 +164,7 @@ function AdminDashboard() {
     { id: 'overview', label: 'Overview' }, 
     { id: 'users', label: 'Users' }, 
     { id: 'files', label: 'All Files' }, 
-    { id: 'audit-logs', label: 'Audit Logs' }, // <--- New Tab
+    { id: 'audit-logs', label: 'Audit Logs' }, 
     { id: 'activity', label: 'Activity' }, 
     { id: 'settings', label: 'Settings' } 
   ];
@@ -192,6 +208,50 @@ function AdminDashboard() {
             <span className='text-[10px] px-2 py-0.5 rounded-full font-semibold' style={{ backgroundColor: C.accent, color: C.accentText }}>ADMIN</span>
           </div>
           <div className='flex items-center gap-3'>
+            {/* NOTIFICATION BELL */}
+            <div className='relative'>
+              <button
+                onClick={() => setShowNotifications(!showNotifications)}
+                className='relative w-9 h-9 rounded-lg flex items-center justify-center transition hover:bg-gray-100 border'
+                style={{ borderColor: C.border }}
+              >
+                <svg className='w-5 h-5' fill='none' stroke={C.text} strokeWidth='2' viewBox='0 0 24 24'>
+                  <path strokeLinecap='round' strokeLinejoin='round' d='M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9' />
+                </svg>
+                {notifications.filter(n => !n.is_read).length > 0 && (
+                  <span className='absolute top-1 right-1 w-2 h-2 rounded-full' style={{ backgroundColor: C.danger }}></span>
+                )}
+              </button>
+
+              {showNotifications && (
+                <div className='absolute right-0 top-12 w-80 max-h-96 overflow-y-auto rounded-lg shadow-lg z-40 bg-white border' style={{ borderColor: C.border }}>
+                                  <div className='p-3 border-b flex justify-between items-center' style={{ borderColor: C.border }}>
+                  <span className='font-bold text-sm' style={{ color: C.text }}>Admin Alerts</span>
+                  <button 
+                    onClick={async () => {
+                      await authAPI.markNotificationsRead();
+                      setNotifications(notifications.map(n => ({...n, is_read: true})));
+                    }}
+                    className='text-xs hover:underline' 
+                    style={{ color: '#7a9159' }}
+                  >
+                    Mark all read
+                  </button>
+                </div>
+                  {notifications.length === 0 ? (
+                    <p className='p-4 text-center text-sm' style={{ color: C.muted }}>No alerts</p>
+                  ) : (
+                    notifications.map((n, i) => (
+                      <div key={i} className='p-3 border-b last:border-0' style={{ borderColor: C.border, backgroundColor: n.is_read ? 'transparent' : C.bg, opacity: n.is_read ? 0.6 : 1 }}>
+  <p className='text-sm font-semibold' style={{ color: C.text }}>{n.title}</p>
+  <p className='text-xs mt-1' style={{ color: C.muted }}>{n.message}</p>
+</div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className='w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm' style={{ backgroundColor: C.sidebar, color: '#ffffff' }}>{user?.name?.[0]?.toUpperCase() || 'A'}</div>
           </div>
         </header>

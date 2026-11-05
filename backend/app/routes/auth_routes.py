@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
+from ..mongo import log_activity, create_notification
 
 from ..database import get_db
 from .. import models, schemas
@@ -10,7 +11,6 @@ from ..auth import (
     create_access_token,
     get_current_user,
 )
-from ..mongo import log_activity
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -44,7 +44,17 @@ def login(credentials: schemas.UserLogin, db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.email == credentials.email).first()
 
     if not user or not verify_password(credentials.password, user.hashed_password):
+    # Log failed attempt
         log_activity(0, credentials.email, "FAILED_LOGIN", {"status": "failed"})
+        
+        # NEW: Notify Admin (Admin ID is usually 1, we will broadcast to ID 0 for all admins)
+        create_notification(
+            user_id=0, 
+            title="Security Alert: Failed Login", 
+            message=f"Failed login attempt for {credentials.email}",
+            notif_type="security"
+        )
+        
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -74,3 +84,19 @@ def verify_password_endpoint(
             detail="Incorrect password",
         )
     return {"verified": True}
+
+# ============ NOTIFICATIONS ============
+
+@router.get("/notifications")
+def fetch_my_notifications(current_user: models.User = Depends(get_current_user)):
+    from ..mongo import get_notifications
+    # If user is admin, they get admin notifications (user_id=0), else their own
+    target_id = 0 if current_user.role == "admin" else current_user.id
+    return get_notifications(target_id)
+
+@router.post("/notifications/read")
+def read_my_notifications(current_user: models.User = Depends(get_current_user)):
+    from ..mongo import mark_notifications_read
+    target_id = 0 if current_user.role == "admin" else current_user.id
+    mark_notifications_read(target_id)
+    return {"message": "Notifications marked as read"}

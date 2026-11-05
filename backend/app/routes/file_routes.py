@@ -13,6 +13,7 @@ from .. import models, schemas
 from ..auth import get_current_user
 from ..encryption import generate_key, encrypt_file, decrypt_file
 from ..supabase_storage import upload_encrypted_file, download_encrypted_file
+from ..mongo import get_notifications, mark_notifications_read
 
 router = APIRouter(prefix="/files", tags=["Files"])
 
@@ -224,3 +225,15 @@ def revoke_share_link(
     db.commit()
 
     return {"message": "Share link revoked successfully"}
+
+@router.get("/notifications")
+def fetch_my_notifications(current_user: models.User = Depends(get_current_user)):
+    # If user is admin, they get admin notifications (user_id=0), else their own
+    target_id = 0 if current_user.role == "admin" else current_user.id
+    return get_notifications(target_id)
+
+@router.post("/notifications/read")
+def read_my_notifications(current_user: models.User = Depends(get_current_user)):
+    target_id = 0 if current_user.role == "admin" else current_user.id
+    mark_notifications_read(target_id)
+    return {"message": "Notifications marked as read"}

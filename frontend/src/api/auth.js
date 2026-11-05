@@ -39,4 +39,14 @@ export const authAPI = {
   getToken: () => localStorage.getItem('token'),
 
   isLoggedIn: () => !!localStorage.getItem('token'),
+
+  getNotifications: async () => {
+    const res = await api.get('/auth/notifications');
+    return res.data;
+  },
+
+  markNotificationsRead: async () => {
+    const res = await api.post('/auth/notifications/read');
+    return res.data;
+  },
 };

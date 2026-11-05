@@ -20,6 +20,10 @@ function Dashboard() {
   const [search, setSearch] = useState('');
   const [showUserMenu, setShowUserMenu] = useState(false);
 
+  // NEW: Notification state
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+
   const STORAGE_QUOTA_MB = 100;
 
   const C = {
@@ -49,6 +53,7 @@ function Dashboard() {
 
   useEffect(() => {
     if (checkingAuth) return;
+
     const fetchFiles = async () => {
       try {
         const data = await filesAPI.list();
@@ -59,7 +64,18 @@ function Dashboard() {
         setLoadingFiles(false);
       }
     };
+
+    const fetchNotifications = async () => {
+      try {
+        const data = await authAPI.getNotifications();
+        setNotifications(data);
+      } catch (err) { 
+        console.error(err); 
+      }
+    };
+
     fetchFiles();
+    fetchNotifications();
   }, [checkingAuth]);
 
   const handleLogout = () => { authAPI.logout(); navigate('/login', { replace: true }); };
@@ -84,7 +100,7 @@ function Dashboard() {
     } catch (err) { alert('Failed to delete file'); }
   };
 
-      const handleDownload = async (file) => {
+  const handleDownload = async (file) => {
     try {
       const response = await filesAPI.download(file.id);
       const blob = response.data;
@@ -226,6 +242,50 @@ function Dashboard() {
           </div>
           <div className='flex items-center gap-3 ml-4'>
             <button onClick={() => setIsModalOpen(true)} className='px-4 py-2 rounded-lg font-medium text-sm transition hover:opacity-90 flex items-center gap-2' style={{ backgroundColor: C.sidebar, color: '#ffffff' }}>Upload</button>
+            
+            {/* NOTIFICATION BELL */}
+            <div className='relative'>
+              <button
+                onClick={() => setShowNotifications(!showNotifications)}
+                className='relative w-10 h-10 rounded-lg flex items-center justify-center transition hover:bg-gray-100'
+                style={{ border: `1px solid ${C.border}` }}
+              >
+                <svg className='w-5 h-5' fill='none' stroke={C.text} strokeWidth='2' viewBox='0 0 24 24'>
+                  <path strokeLinecap='round' strokeLinejoin='round' d='M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9' />
+                </svg>
+                {notifications.filter(n => !n.is_read).length > 0 && (
+                  <span className='absolute top-1.5 right-1.5 w-2 h-2 rounded-full' style={{ backgroundColor: C.accent }}></span>
+                )}
+              </button>
+
+              {showNotifications && (
+                <div className='absolute right-0 top-12 w-80 max-h-96 overflow-y-auto rounded-lg shadow-lg z-40 bg-white border' style={{ borderColor: C.border }}>
+                  <div className='p-3 border-b flex justify-between items-center' style={{ borderColor: C.border }}>
+                    <span className='font-bold text-sm' style={{ color: C.text }}>Notifications</span>
+                    <button 
+                      onClick={async () => {
+                        await authAPI.markNotificationsRead();
+                        setNotifications(notifications.map(n => ({...n, is_read: true})));
+                      }}
+                      className='text-xs hover:underline' style={{ color: C.primary }}
+                    >
+                      Mark all read
+                    </button>
+                  </div>
+                  {notifications.length === 0 ? (
+                    <p className='p-4 text-center text-sm' style={{ color: C.muted }}>No notifications</p>
+                  ) : (
+                    notifications.map((n, i) => (
+                      <div key={i} className='p-3 border-b last:border-0' style={{ borderColor: C.border, backgroundColor: n.is_read ? 'transparent' : C.bg }}>
+                        <p className='text-sm font-semibold' style={{ color: C.text }}>{n.title}</p>
+                        <p className='text-xs mt-1' style={{ color: C.muted }}>{n.message}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className='relative'>
               <button onClick={() => setShowUserMenu(!showUserMenu)} className='flex items-center gap-2 px-2 py-1 rounded-lg'>
                 <div className='w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm' style={{ backgroundColor: C.primary, color: '#ffffff' }}>{user?.name?.[0]?.toUpperCase() || 'U'}</div>
