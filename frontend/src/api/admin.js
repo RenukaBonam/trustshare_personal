@@ -26,8 +26,13 @@ export const adminAPI = {
     return res.data;
   },
 
-    getAuditLogs: async () => {
+  getAuditLogs: async () => {
     const res = await api.get('/admin/audit-logs');
+    return res.data;
+  },
+
+  getAnalytics: async () => {
+    const res = await api.get('/admin/analytics');
     return res.data;
   },
 };

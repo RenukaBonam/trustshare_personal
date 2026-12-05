@@ -179,21 +179,75 @@ def admin_delete_file(
     db.commit()
     return None
 
-# ... keep the existing imports and endpoints ...
 
+# ============ AUDIT LOGS (MongoDB) ============
 @router.get("/audit-logs")
 def get_audit_logs(
     current_user: models.User = Depends(require_admin),
 ):
     """Fetch all activity logs from MongoDB."""
     from ..mongo import db
-    
-    # Fetch the 100 most recent logs
+
     logs = list(db.activity_logs.find({}, {"_id": 0}).sort("timestamp", -1).limit(100))
-    
-    # Format timestamps to strings for the frontend
+
     for log in logs:
         if "timestamp" in log:
             log["timestamp"] = log["timestamp"].isoformat()
-            
+
     return logs
+
+
+# ============ ANALYTICS (M3 Tasks 4 & 5) ============
+@router.get("/analytics")
+def get_analytics(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_admin),
+):
+    """Storage per user, top downloaded files, total shared."""
+
+    # 1. Storage per user
+    storage_per_user = (
+        db.query(models.User.name, func.sum(models.File.file_size).label("storage"))
+        .join(models.File, models.User.id == models.File.owner_id)
+        .group_by(models.User.id, models.User.name)
+        .all()
+    )
+    storage_data = [
+        {"name": row.name, "value": int(row.storage or 0)}
+        for row in storage_per_user
+    ]
+
+    # 2. Most downloaded files (top 5)
+    top_files = (
+        db.query(
+            models.File.original_name,
+            models.File.download_count,
+            models.User.name,
+        )
+        .join(models.User, models.File.owner_id == models.User.id)
+        .order_by(models.File.download_count.desc())
+        .limit(5)
+        .all()
+    )
+    top_files_data = [
+        {
+            "file": row.original_name,
+            "downloads": row.download_count or 0,
+            "owner": row.name,
+        }
+        for row in top_files
+    ]
+
+    # 3. Total shared files
+    total_shared = (
+        db.query(func.count(models.File.id))
+        .filter(models.File.share_token.isnot(None))
+        .scalar()
+        or 0
+    )
+
+    return {
+        "storage_per_user": storage_data,
+        "top_files": top_files_data,
+        "total_shared": total_shared,
+    }

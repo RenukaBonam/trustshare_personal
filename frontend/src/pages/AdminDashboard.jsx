@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell, BarChart, Bar } from 'recharts';
 import { authAPI } from '../api/auth';
 import { adminAPI } from '../api/admin';
 
@@ -24,6 +24,7 @@ function AdminDashboard() {
 
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [analytics, setAnalytics] = useState(null);
 
   const SYS_QUOTA_GB = 10;
 
@@ -56,30 +57,42 @@ function AdminDashboard() {
 
   useEffect(() => {
     if (checkingAuth) return;
-    
-    const fetchAll = async () => {
-      try {
-        // 1. Fetch essential dashboard data
-        const [s, u, f, logs] = await Promise.all([
-          adminAPI.getStats(), 
-          adminAPI.getUsers(), 
-          adminAPI.getAllFiles(),
-          adminAPI.getAuditLogs()
-        ]);
-        setStats(s); setUsers(u); setFiles(f); setAuditLogs(logs);
 
-        // 2. Fetch notifications separately so it doesn't break the dashboard if it fails
-        try {
-          const notifs = await authAPI.getNotifications();
-          setNotifications(notifs);
-        } catch (notifErr) {
-          console.warn('Notifications not ready yet:', notifErr.message);
-        }
-      } catch (err) { 
-        console.error('Admin fetch failed:', err); 
-      } finally { 
-        setLoading(false); 
+    const fetchAll = async () => {
+      // Use allSettled so one failing endpoint doesn't kill the dashboard
+      const results = await Promise.allSettled([
+        adminAPI.getStats(),
+        adminAPI.getUsers(),
+        adminAPI.getAllFiles(),
+        adminAPI.getAuditLogs(),
+        adminAPI.getAnalytics(),
+      ]);
+
+      const [s, u, f, logs, a] = results;
+
+      if (s.status === 'fulfilled') setStats(s.value);
+      else console.error('getStats failed:', s.reason);
+
+      if (u.status === 'fulfilled') setUsers(u.value);
+      else console.error('getUsers failed:', u.reason);
+
+      if (f.status === 'fulfilled') setFiles(f.value);
+      else console.error('getAllFiles failed:', f.reason);
+
+      if (logs.status === 'fulfilled') setAuditLogs(logs.value);
+      else console.error('getAuditLogs failed:', logs.reason);
+
+      if (a.status === 'fulfilled') setAnalytics(a.value);
+      else console.error('getAnalytics failed:', a.reason);
+
+      try {
+        const notifs = await authAPI.getNotifications();
+        setNotifications(notifs);
+      } catch (notifErr) {
+        console.warn('Notifications not ready yet:', notifErr.message);
       }
+
+      setLoading(false);
     };
     fetchAll();
   }, [checkingAuth]);
@@ -160,13 +173,14 @@ function AdminDashboard() {
 
   if (checkingAuth || loading) return <div className='h-screen flex items-center justify-center' style={{ backgroundColor: C.bg }}><p className='text-sm animate-pulse' style={{ color: C.muted }}>Loading admin panel...</p></div>;
 
-  const sections = [ 
-    { id: 'overview', label: 'Overview' }, 
-    { id: 'users', label: 'Users' }, 
-    { id: 'files', label: 'All Files' }, 
-    { id: 'audit-logs', label: 'Audit Logs' }, 
-    { id: 'activity', label: 'Activity' }, 
-    { id: 'settings', label: 'Settings' } 
+  const sections = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'analytics', label: 'Analytics' },
+    { id: 'users', label: 'Users' },
+    { id: 'files', label: 'All Files' },
+    { id: 'audit-logs', label: 'Audit Logs' },
+    { id: 'activity', label: 'Activity' },
+    { id: 'settings', label: 'Settings' }
   ];
 
   return (
@@ -192,7 +206,7 @@ function AdminDashboard() {
             <>
               <div className='flex items-center justify-between mb-1'><span className='text-xs font-medium' style={{ color: C.sidebarText }}>System Storage</span><span className='text-xs' style={{ color: C.sidebarMuted }}>{storagePercent.toFixed(0)}%</span></div>
               <div className='w-full rounded-full h-1.5 overflow-hidden mb-1' style={{ backgroundColor: 'rgba(255,255,255,0.1)' }}><div className='h-full rounded-full' style={{ width: `${storagePercent}%`, backgroundColor: C.active }}></div></div>
-              <p className='text-[11px]' style={{ color: C.sidebarMuted }}>{formatSize(stats.total_storage)} of {SYS_QUOTA_GB} GB used</p>
+              <p className='text-[11px]' style={{ color: C.sidebarMuted }}>{stats ? formatSize(stats.total_storage) : '—'} of {SYS_QUOTA_GB} GB used</p>
             </>
           )}
           <Link to='/dashboard' className='block text-left px-3 py-2 rounded-lg text-sm font-medium transition hover:opacity-80' style={{ color: C.sidebarText, border: `1px solid rgba(255,255,255,0.1)` }}>{sidebarOpen ? '← My Files' : '←'}</Link>
@@ -225,27 +239,27 @@ function AdminDashboard() {
 
               {showNotifications && (
                 <div className='absolute right-0 top-12 w-80 max-h-96 overflow-y-auto rounded-lg shadow-lg z-40 bg-white border' style={{ borderColor: C.border }}>
-                                  <div className='p-3 border-b flex justify-between items-center' style={{ borderColor: C.border }}>
-                  <span className='font-bold text-sm' style={{ color: C.text }}>Admin Alerts</span>
-                  <button 
-                    onClick={async () => {
-                      await authAPI.markNotificationsRead();
-                      setNotifications(notifications.map(n => ({...n, is_read: true})));
-                    }}
-                    className='text-xs hover:underline' 
-                    style={{ color: '#7a9159' }}
-                  >
-                    Mark all read
-                  </button>
-                </div>
+                  <div className='p-3 border-b flex justify-between items-center' style={{ borderColor: C.border }}>
+                    <span className='font-bold text-sm' style={{ color: C.text }}>Admin Alerts</span>
+                    <button
+                      onClick={async () => {
+                        await authAPI.markNotificationsRead();
+                        setNotifications(notifications.map(n => ({...n, is_read: true})));
+                      }}
+                      className='text-xs hover:underline'
+                      style={{ color: '#7a9159' }}
+                    >
+                      Mark all read
+                    </button>
+                  </div>
                   {notifications.length === 0 ? (
                     <p className='p-4 text-center text-sm' style={{ color: C.muted }}>No alerts</p>
                   ) : (
                     notifications.map((n, i) => (
                       <div key={i} className='p-3 border-b last:border-0' style={{ borderColor: C.border, backgroundColor: n.is_read ? 'transparent' : C.bg, opacity: n.is_read ? 0.6 : 1 }}>
-  <p className='text-sm font-semibold' style={{ color: C.text }}>{n.title}</p>
-  <p className='text-xs mt-1' style={{ color: C.muted }}>{n.message}</p>
-</div>
+                        <p className='text-sm font-semibold' style={{ color: C.text }}>{n.title}</p>
+                        <p className='text-xs mt-1' style={{ color: C.muted }}>{n.message}</p>
+                      </div>
                     ))
                   )}
                 </div>
@@ -322,6 +336,70 @@ function AdminDashboard() {
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* ANALYTICS TAB */}
+          {activeTab === 'analytics' && analytics && (
+            <div className='flex-1 overflow-y-auto pr-2'>
+              <div className='grid grid-cols-3 gap-4 mb-4'>
+                <div className='rounded-xl p-5' style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+                  <p className='text-sm mb-1' style={{ color: C.muted }}>Total Files Shared</p>
+                  <p className='text-2xl font-bold' style={{ color: C.text }}>{analytics.total_shared}</p>
+                </div>
+                <div className='rounded-xl p-5' style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+                  <p className='text-sm mb-1' style={{ color: C.muted }}>Most Downloaded File</p>
+                  <p className='text-lg font-bold truncate' style={{ color: C.text }}>{analytics.top_files[0]?.file || 'N/A'}</p>
+                </div>
+                <div className='rounded-xl p-5' style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+                  <p className='text-sm mb-1' style={{ color: C.muted }}>Total Downloads</p>
+                  <p className='text-2xl font-bold' style={{ color: C.text }}>{files.reduce((s, f) => s + (f.download_count || 0), 0)}</p>
+                </div>
+              </div>
+
+              <div className='grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4'>
+                <div className='rounded-xl p-5' style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+                  <h3 className='text-base font-bold mb-4' style={{ color: C.text }}>Storage per User</h3>
+                  {analytics.storage_per_user.length === 0 ? (
+                    <p className='text-sm text-center py-16' style={{ color: C.muted }}>No files uploaded yet.</p>
+                  ) : (
+                    <ResponsiveContainer width='100%' height={250}>
+                      <PieChart>
+                        <Pie data={analytics.storage_per_user} cx='50%' cy='50%' outerRadius={80} dataKey='value' label={({name}) => name}>
+                          {analytics.storage_per_user.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={['#a3b87f', '#e8c98a', '#c9503a', '#7a8a72'][index % 4]} />
+                          ))}
+                        </Pie>
+                        <Tooltip formatter={(value) => formatSize(value)} contentStyle={{ borderRadius: '8px' }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+
+                <div className='rounded-xl p-5' style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+                  <h3 className='text-base font-bold mb-4' style={{ color: C.text }}>Top Downloaded Files</h3>
+                  {analytics.top_files.length === 0 ? (
+                    <p className='text-sm text-center py-16' style={{ color: C.muted }}>No downloads yet.</p>
+                  ) : (
+                    <ResponsiveContainer width='100%' height={250}>
+                      <BarChart data={analytics.top_files} layout="vertical" margin={{ left: 40 }}>
+                        <CartesianGrid strokeDasharray='3 3' horizontal={true} vertical={false} />
+                        <XAxis type="number" allowDecimals={false} />
+                        <YAxis dataKey="file" type="category" width={100} tick={{ fontSize: 10 }} />
+                        <Tooltip cursor={{fill: 'transparent'}} />
+                        <Bar dataKey="downloads" fill="#7a9159" radius={[0, 4, 4, 0]} barSize={20} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* If analytics hasn't loaded yet but tab is selected */}
+          {activeTab === 'analytics' && !analytics && (
+            <div className='rounded-xl p-10 text-center flex-1 flex items-center justify-center' style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+              <p className='text-sm' style={{ color: C.muted }}>Loading analytics...</p>
             </div>
           )}
 
