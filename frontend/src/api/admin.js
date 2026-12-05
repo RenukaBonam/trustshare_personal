@@ -35,4 +35,9 @@ export const adminAPI = {
     const res = await api.get('/admin/analytics');
     return res.data;
   },
+
+  getSuspiciousActivity: async () => {
+    const res = await api.get('/admin/suspicious-activity');
+    return res.data;
+  },
 };

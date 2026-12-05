@@ -204,8 +204,6 @@ def get_analytics(
     current_user: models.User = Depends(require_admin),
 ):
     """Storage per user, top downloaded files, total shared."""
-
-    # 1. Storage per user
     storage_per_user = (
         db.query(models.User.name, func.sum(models.File.file_size).label("storage"))
         .join(models.File, models.User.id == models.File.owner_id)
@@ -217,7 +215,6 @@ def get_analytics(
         for row in storage_per_user
     ]
 
-    # 2. Most downloaded files (top 5)
     top_files = (
         db.query(
             models.File.original_name,
@@ -238,7 +235,6 @@ def get_analytics(
         for row in top_files
     ]
 
-    # 3. Total shared files
     total_shared = (
         db.query(func.count(models.File.id))
         .filter(models.File.share_token.isnot(None))
@@ -251,3 +247,17 @@ def get_analytics(
         "top_files": top_files_data,
         "total_shared": total_shared,
     }
+
+
+# ============ SUSPICIOUS ACTIVITY (M3 Task 6) ============
+@router.get("/suspicious-activity")
+def get_suspicious_activity(
+    current_user: models.User = Depends(require_admin),
+):
+    """
+    Returns emails flagged for >5 failed login attempts.
+    Each flag: {email, failed_count, last_ip, last_attempt_at, first_attempt_at}
+    """
+    from ..mongo import get_suspicious_users
+
+    return get_suspicious_users()

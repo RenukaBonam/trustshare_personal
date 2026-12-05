@@ -15,6 +15,8 @@ function AdminDashboard() {
   const [users, setUsers] = useState([]);
   const [files, setFiles] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
+  const [suspicious, setSuspicious] = useState({ threshold: 5, flags: [] });
   const [loading, setLoading] = useState(true);
 
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -24,7 +26,6 @@ function AdminDashboard() {
 
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [analytics, setAnalytics] = useState(null);
 
   const SYS_QUOTA_GB = 10;
 
@@ -35,12 +36,6 @@ function AdminDashboard() {
     pastelGreen: '#e8f0dc', pastelButter: '#faf0da', pastelTerra: '#f8e0dd', pastelSlate: '#e5ebf0',
     danger: '#c9503a', dangerPastel: '#f8e0dd', good: '#5c8c3a',
   };
-
-  const securityFlags = [
-    { id: 1, severity: 'medium', label: '3 failed login attempts', time: '2h ago' },
-    { id: 2, severity: 'low', label: '2 unverified emails', time: '1d ago' },
-    { id: 3, severity: 'high', label: '1 suspicious IP detected', time: '3d ago' },
-  ];
 
   useEffect(() => {
     const verifyAuth = async () => {
@@ -59,16 +54,16 @@ function AdminDashboard() {
     if (checkingAuth) return;
 
     const fetchAll = async () => {
-      // Use allSettled so one failing endpoint doesn't kill the dashboard
       const results = await Promise.allSettled([
         adminAPI.getStats(),
         adminAPI.getUsers(),
         adminAPI.getAllFiles(),
         adminAPI.getAuditLogs(),
         adminAPI.getAnalytics(),
+        adminAPI.getSuspiciousActivity(),
       ]);
 
-      const [s, u, f, logs, a] = results;
+      const [s, u, f, logs, a, susp] = results;
 
       if (s.status === 'fulfilled') setStats(s.value);
       else console.error('getStats failed:', s.reason);
@@ -84,6 +79,9 @@ function AdminDashboard() {
 
       if (a.status === 'fulfilled') setAnalytics(a.value);
       else console.error('getAnalytics failed:', a.reason);
+
+      if (susp.status === 'fulfilled') setSuspicious(susp.value);
+      else console.error('getSuspiciousActivity failed:', susp.reason);
 
       try {
         const notifs = await authAPI.getNotifications();
@@ -105,7 +103,17 @@ function AdminDashboard() {
     if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
     return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
   };
-  const formatDate = (iso) => new Date(iso).toISOString().split('T')[0];
+
+  const formatRelativeTime = (iso) => {
+    if (!iso) return '—';
+    const then = new Date(iso).getTime();
+    const now = Date.now();
+    const diffSec = Math.floor((now - then) / 1000);
+    if (diffSec < 60) return `${diffSec}s ago`;
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    return `${Math.floor(diffSec / 86400)}d ago`;
+  };
 
   const requestSensitiveAction = (actionFn, description) => {
     setPendingAction({ actionFn, description }); setPasswordInput(''); setPasswordError(''); setShowPasswordModal(true);
@@ -153,7 +161,7 @@ function AdminDashboard() {
   const computeSystemHealth = () => {
     if (!stats) return { score: 0, items: [] };
     let score = 100;
-    const flagCount = securityFlags.length; score -= flagCount * 5;
+    const flagCount = suspicious.flags.length; score -= flagCount * 5;
     const usedGB = stats.total_storage / (1024 * 1024 * 1024);
     const storagePct = (usedGB / SYS_QUOTA_GB) * 100;
     if (storagePct > 80) score -= 10; else if (storagePct > 60) score -= 5;
@@ -277,7 +285,7 @@ function AdminDashboard() {
                 <KpiCard label='Total Users' value={stats.total_users} trend={{ value: 8, dir: 'up' }} pastel={C.pastelGreen} C={C} />
                 <KpiCard label='Total Files' value={stats.total_files} trend={{ value: 12, dir: 'up' }} pastel={C.pastelButter} C={C} />
                 <KpiCard label='Total Storage' value={formatSize(stats.total_storage)} trend={{ value: 5, dir: 'up' }} pastel={C.pastelSlate} C={C} />
-                <KpiCard label='Open Flags' value={securityFlags.length} trend={{ value: 25, dir: 'down' }} pastel={C.pastelTerra} C={C} trendGood={true} />
+                <KpiCard label='Open Flags' value={suspicious.flags.length} trend={{ value: 25, dir: 'down' }} pastel={C.pastelTerra} C={C} trendGood={true} />
               </div>
               <div className='grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4 shrink-0'>
                 <div className='rounded-xl p-4 lg:col-span-2' style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
@@ -326,13 +334,30 @@ function AdminDashboard() {
                   </div>
                 </div>
                 <div className='rounded-xl' style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
-                  <div className='p-4 flex items-center justify-between' style={{ borderBottom: `1px solid ${C.border}` }}><h3 className='text-base font-bold' style={{ color: C.text }}>Security Flags</h3><span className='text-[10px] px-2 py-0.5 rounded-full font-semibold' style={{ backgroundColor: C.pastelTerra, color: '#7a2d1a' }}>{securityFlags.length} active</span></div>
+                  <div className='p-4 flex items-center justify-between' style={{ borderBottom: `1px solid ${C.border}` }}>
+                    <h3 className='text-base font-bold' style={{ color: C.text }}>Security Flags</h3>
+                    <span className='text-[10px] px-2 py-0.5 rounded-full font-semibold' style={{ backgroundColor: suspicious.flags.length > 0 ? C.pastelTerra : C.pastelGreen, color: suspicious.flags.length > 0 ? '#7a2d1a' : C.text }}>
+                      {suspicious.flags.length} active
+                    </span>
+                  </div>
                   <div className='p-4 space-y-2'>
-                    {securityFlags.map((flag) => (
-                      <div key={flag.id} className='flex items-start justify-between p-2 rounded-lg' style={{ backgroundColor: C.bg }}>
-                        <div className='flex items-start gap-2'><div className='w-1.5 h-1.5 rounded-full mt-1.5' style={{ backgroundColor: flag.severity === 'high' ? '#c9503a' : flag.severity === 'medium' ? '#d69a3e' : '#8fa382' }}></div><div><p className='text-sm font-medium' style={{ color: C.text }}>{flag.label}</p><p className='text-xs' style={{ color: C.muted }}>{flag.time}</p></div></div>
-                      </div>
-                    ))}
+                    {suspicious.flags.length === 0 ? (
+                      <p className='text-xs text-center py-4' style={{ color: C.muted }}>No suspicious activity detected. 🛡️</p>
+                    ) : (
+                      suspicious.flags.slice(0, 5).map((flag, i) => (
+                        <div key={i} className='flex items-start justify-between p-2 rounded-lg' style={{ backgroundColor: C.bg }}>
+                          <div className='flex items-start gap-2'>
+                            <div className='w-1.5 h-1.5 rounded-full mt-1.5' style={{ backgroundColor: '#c9503a' }}></div>
+                            <div>
+                              <p className='text-sm font-medium' style={{ color: C.text }}>{flag.email}</p>
+                              <p className='text-xs' style={{ color: C.muted }}>
+                                {flag.failed_count} failed attempts • IP {flag.last_ip} • {formatRelativeTime(flag.last_attempt_at)}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
               </div>
@@ -396,7 +421,6 @@ function AdminDashboard() {
             </div>
           )}
 
-          {/* If analytics hasn't loaded yet but tab is selected */}
           {activeTab === 'analytics' && !analytics && (
             <div className='rounded-xl p-10 text-center flex-1 flex items-center justify-center' style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
               <p className='text-sm' style={{ color: C.muted }}>Loading analytics...</p>
@@ -483,8 +507,8 @@ function AdminDashboard() {
                         <td className='px-4 py-3'>
                           <span className='text-[10px] px-2 py-0.5 rounded-full font-semibold'
                             style={{
-                              backgroundColor: log.action.includes('FAILED') || log.action.includes('UNAUTHORIZED') ? C.dangerPastel : C.pastelGreen,
-                              color: log.action.includes('FAILED') || log.action.includes('UNAUTHORIZED') ? C.danger : C.text
+                              backgroundColor: log.action.includes('FAILED') || log.action.includes('UNAUTHORIZED') || log.action.includes('SUSPICIOUS') ? C.dangerPastel : C.pastelGreen,
+                              color: log.action.includes('FAILED') || log.action.includes('UNAUTHORIZED') || log.action.includes('SUSPICIOUS') ? C.danger : C.text
                             }}>
                             {log.action}
                           </span>

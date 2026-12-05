@@ -1,7 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
-from ..mongo import log_activity, create_notification
+from ..mongo import (
+    log_activity,
+    create_notification,
+    record_failed_login,
+    clear_failed_logins,
+)
 
 from ..database import get_db
 from .. import models, schemas
@@ -14,8 +19,10 @@ from ..auth import (
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
+
 class VerifyPasswordRequest(BaseModel):
     password: str
+
 
 @router.post("/register", response_model=schemas.UserResponse, status_code=status.HTTP_201_CREATED)
 def register(user_data: schemas.UserRegister, db: Session = Depends(get_db)):
@@ -39,26 +46,30 @@ def register(user_data: schemas.UserRegister, db: Session = Depends(get_db)):
     log_activity(new_user.id, new_user.email, "REGISTER", {"name": new_user.name})
     return new_user
 
+
 @router.post("/login", response_model=schemas.Token)
 def login(credentials: schemas.UserLogin, db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.email == credentials.email).first()
 
     if not user or not verify_password(credentials.password, user.hashed_password):
-    # Log failed attempt
-        log_activity(0, credentials.email, "FAILED_LOGIN", {"status": "failed"})
-        
-        # NEW: Notify Admin (Admin ID is usually 1, we will broadcast to ID 0 for all admins)
-        create_notification(
-            user_id=0, 
-            title="Security Alert: Failed Login", 
-            message=f"Failed login attempt for {credentials.email}",
-            notif_type="security"
+        # --- Failed login: record + maybe auto-flag ---
+        count = record_failed_login(credentials.email)
+        log_activity(
+            0,
+            credentials.email,
+            "FAILED_LOGIN",
+            {"status": "failed", "failed_count": count},
         )
-        
+        # Immediate alert only on the first threshold crossing — handled inside
+        # record_failed_login() so we don't spam admins on every wrong password.
+
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
+
+    # --- Successful login: clear the failed-login counter ---
+    clear_failed_logins(credentials.email)
 
     access_token = create_access_token(data={"sub": str(user.id)})
     log_activity(user.id, user.email, "LOGIN", {"status": "success"})
@@ -69,9 +80,11 @@ def login(credentials: schemas.UserLogin, db: Session = Depends(get_db)):
         "user": user,
     }
 
+
 @router.get("/me", response_model=schemas.UserResponse)
 def get_me(current_user: models.User = Depends(get_current_user)):
     return current_user
+
 
 @router.post("/verify-password")
 def verify_password_endpoint(
@@ -85,14 +98,15 @@ def verify_password_endpoint(
         )
     return {"verified": True}
 
+
 # ============ NOTIFICATIONS ============
 
 @router.get("/notifications")
 def fetch_my_notifications(current_user: models.User = Depends(get_current_user)):
     from ..mongo import get_notifications
-    # If user is admin, they get admin notifications (user_id=0), else their own
     target_id = 0 if current_user.role == "admin" else current_user.id
     return get_notifications(target_id)
+
 
 @router.post("/notifications/read")
 def read_my_notifications(current_user: models.User = Depends(get_current_user)):
